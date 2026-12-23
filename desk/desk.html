@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学习桌 · 豆搭子（原型）</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#fff3e0}
+  body{font-family:"PingFang SC","Hiragino Sans GB","Noto Sans SC",system-ui,sans-serif;color:#2b2318;-webkit-font-smoothing:antialiased}
+  #stage{position:absolute;left:50%;top:50%;width:1440px;height:900px;transform-origin:center center;overflow:hidden;
+    background:
+      radial-gradient(700px 480px at 8% 12%, #ffe0bb 0, rgba(255,224,187,0) 70%),
+      radial-gradient(560px 460px at 92% 86%, #cdf2df 0, rgba(205,242,223,0) 70%),
+      radial-gradient(620px 420px at 78% 4%, #d8eaff 0, rgba(216,234,255,0) 70%),
+      linear-gradient(180deg, #fff8ec 0%, #fff0da 100%);
+  }
+  #stage::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;opacity:.55;
+    background-image:radial-gradient(rgba(43,35,24,.06) 1px, transparent 1px);background-size:5px 5px}
+
+  /* ---------- top bar ---------- */
+  .top{position:absolute;left:56px;right:56px;top:30px;display:flex;justify-content:space-between;align-items:center;z-index:10}
+  .hello{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:700;letter-spacing:.02em}
+  .hello .day{background:#fffdf8;border:2px solid rgba(43,35,24,.15);border-radius:999px;padding:7px 18px;font-size:19px;box-shadow:0 4px 0 rgba(43,35,24,.07)}
+  .topright{display:flex;align-items:center;gap:14px}
+  .streak{display:flex;align-items:center;gap:8px;background:#fffdf8;border:2px solid rgba(43,35,24,.15);border-radius:999px;padding:8px 18px;font-size:19px;font-weight:700;box-shadow:0 4px 0 rgba(43,35,24,.07)}
+  .streak .leaf{width:22px;height:22px;border-radius:50% 50% 50% 0;background:#7bd6a7;transform:rotate(-45deg);border:2px solid #2b2318;position:relative}
+  /* 家长中心：右上角一个小圆点（隐藏） */
+  .dot{width:20px;height:20px;border-radius:50%;border:0;background:rgba(43,35,24,.16);cursor:pointer;opacity:.55;transition:.15s}
+  .dot:hover{opacity:1;background:rgba(43,35,24,.35)}
+
+  /* ---------- floating doodles ---------- */
+  .doodle{position:absolute;pointer-events:none;user-select:none;font-weight:800}
+  .d1{left:96px;top:168px;font-size:44px;color:#ffb648}
+  .d2{right:84px;top:260px;font-size:38px;color:#7fc6ff}
+  .d3{left:520px;top:86px;font-size:34px;color:#ff9b7a}
+  .d4{right:170px;bottom:186px;font-size:40px;color:#7bd6a7}
+  .d5{left:82px;bottom:170px;font-size:30px;color:#c0a4ff}
+  @keyframes float{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-16px) rotate(8deg)}}
+
+  /* ---------- hero ---------- */
+  .hero{position:absolute;left:132px;right:120px;top:104px;height:520px}
+  .mascot{position:absolute;left:6px;bottom:0;width:366px;height:474px;cursor:pointer;z-index:4;
+    transform-origin:50% 92%}
+  .mascot .sprout{position:absolute;left:50%;top:6px;width:86px;height:88px;transform:translateX(-50%);z-index:2;
+    transform-origin:50% 100%}
+  .sprout .stem{position:absolute;left:50%;bottom:0;width:8px;height:38px;margin-left:-4px;background:#2b5c3e;border-radius:4px}
+  .sprout .leaf{position:absolute;width:44px;height:28px;background:#8fe3ae;border:3px solid #2b2318;border-radius:100% 0 100% 0;bottom:26px}
+  .sprout .leaf.l{left:-6px;transform:rotate(-22deg)}
+  .sprout .leaf.r{right:-6px;transform:scaleX(-1) rotate(-22deg)}
+  .bean{position:absolute;left:12px;top:72px;width:340px;height:372px;border:4px solid #3a2c1f;
+    background:radial-gradient(circle at 30% 22%, #ffd59a 0%, #ffa55c 42%, #ff7a3d 100%);
+    border-radius:48% 52% 45% 55% / 56% 50% 50% 44%;
+    box-shadow:inset -20px -26px 0 rgba(190,74,20,.22), 0 16px 0 rgba(43,35,24,.10);
+    transform-origin:50% 92%}
+  .eyewrap{position:absolute;top:122px;width:38px;height:46px;transition:transform .16s ease-out;will-change:transform}
+  .eyewrap.l{left:86px}.eyewrap.r{right:86px}
+  .eye{position:absolute;left:0;top:0;width:38px;height:46px;border-radius:50%;background:#2b2318}
+  .eye::after{content:"";position:absolute;left:9px;top:8px;width:12px;height:14px;border-radius:50%;background:#fff}
+  .blush{position:absolute;top:190px;width:56px;height:26px;border-radius:50%;background:radial-gradient(ellipse at center,#ff9fb6 0%,rgba(255,159,182,0) 72%);opacity:.85}
+  .blush.l{left:52px}.blush.r{right:52px}
+  .mouth{position:absolute;left:50%;top:182px;width:38px;height:22px;margin-left:-19px;border-bottom:5px solid #2b2318;border-radius:0 0 40px 40px}
+  .mascot .shadow{position:absolute;left:52px;bottom:6px;width:260px;height:26px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,35,24,.20) 0%,rgba(43,35,24,0) 70%)}
+  .mascot.wobble{animation:wobble .6s ease}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-12px) rotate(1.2deg)}}
+  @keyframes blink{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.12)}}
+  @keyframes wobble{0%,100%{transform:rotate(0)}20%{transform:rotate(-5deg) scale(1.03)}50%{transform:rotate(5deg)}80%{transform:rotate(-3deg)}}
+  @keyframes sway{0%,100%{transform:translateX(-50%) rotate(-2.4deg)}50%{transform:translateX(-50%) rotate(2.4deg)}}
+  @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.022,.978)}}
+  @keyframes hop{0%{transform:translateY(0) scale(1,1)}22%{transform:translateY(-24px) scale(.96,1.05)}50%{transform:translateY(2px) scale(1.06,.93)}72%{transform:translateY(-8px) scale(1,1)}100%{transform:translateY(0) scale(1,1)}}
+  .mascot.hop .bean{animation:hop .55s cubic-bezier(.3,1.3,.5,1)}
+
+  /* ---------- speech bubble ---------- */
+  .bubble{position:absolute;left:356px;top:18px;width:834px;min-height:392px;z-index:5;
+    background:#fffdf8;border:4px solid #3a2c1f;border-radius:46px;padding:38px 48px 36px;
+    box-shadow:0 15px 0 rgba(43,35,24,.09)}
+  .bubble::before{content:"";position:absolute;left:-32px;top:152px;width:46px;height:46px;
+    background:#fffdf8;border-left:4px solid #3a2c1f;border-bottom:4px solid #3a2c1f;
+    border-radius:0 0 0 12px;transform:rotate(45deg)}
+  #speech.pop{animation:pop .28s ease}
+  @keyframes pop{0%{transform:scale(.97);opacity:.75}100%{transform:scale(1);opacity:1}}
+  .kicker{font-size:15px;letter-spacing:.18em;font-weight:800;color:#b0763e;margin-bottom:12px}
+  .bubble h1{font-size:50px;line-height:1.34;font-weight:800;letter-spacing:-.01em}
+  .bubble h1.q{font-size:46px}
+  .bubble p.reply{font-size:26px;line-height:1.5;margin-top:4px;color:#4a3c2c}
+  .hl{background:linear-gradient(transparent 64%, #ffd36b 64%);padding:0 3px;border-radius:4px}
+  .hl-b{background:linear-gradient(transparent 64%, #9fe8cb 64%)}
+  .chips{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+  .chip{appearance:none;font:inherit;font-size:23px;font-weight:800;color:#2b2318;cursor:pointer;
+    padding:14px 26px;border-radius:999px;border:3px solid #3a2c1f;background:#fff;
+    box-shadow:0 6px 0 #3a2c1f;transition:transform .12s,box-shadow .12s}
+  .chip:hover{transform:translateY(-2px);box-shadow:0 8px 0 #3a2c1f}
+  .chip:active{transform:translateY(4px);box-shadow:0 2px 0 #3a2c1f}
+  .chip.primary{background:#ff8a5c}
+  .subline{margin-top:18px;font-size:18px;color:#8a7862;letter-spacing:.01em}
+  .listen{display:flex;align-items:flex-end;gap:9px;height:88px;margin:18px 0 8px}
+  .listen i{display:block;width:11px;border-radius:99px;background:#ff8a5c;animation:wave 1s ease-in-out infinite}
+  .listen i:nth-child(2n){background:#8fe3c9}
+  .listen i:nth-child(1){height:22px}.listen i:nth-child(2){height:48px;animation-delay:.1s}
+  .listen i:nth-child(3){height:74px;animation-delay:.2s}.listen i:nth-child(4){height:40px;animation-delay:.3s}
+  .listen i:nth-child(5){height:62px;animation-delay:.4s}.listen i:nth-child(6){height:28px;animation-delay:.5s}
+  .listen i:nth-child(7){height:52px;animation-delay:.6s}
+  @keyframes wave{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+
+  /* ---------- voice dock ---------- */
+  .dock{position:absolute;left:146px;right:146px;bottom:126px;height:92px;z-index:8;
+    display:flex;align-items:center;gap:10px;padding:0 12px 0 12px;
+    background:#fffdf8;border:4px solid #3a2c1f;border-radius:999px;box-shadow:0 10px 0 rgba(43,35,24,.10)}
+  .dock button{appearance:none;border:0;background:transparent;cursor:pointer}
+  .iconbtn{width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff0da;transition:background .15s,transform .15s}
+  .iconbtn:hover{background:#ffe2c0;transform:scale(1.05)}
+  .iconbtn svg{width:28px;height:28px;fill:none;stroke:#3a2c1f;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+  .dock input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:25px;font-weight:600;color:#2b2318;padding:0 8px}
+  .dock input::placeholder{color:#b8a58e;font-weight:500}
+  .send{width:68px;height:68px;border-radius:50%;background:#ff8a5c;border:3px solid #3a2c1f;box-shadow:0 4px 0 #3a2c1f;display:flex;align-items:center;justify-content:center}
+  .send svg{width:26px;height:26px;fill:none;stroke:#2b2318;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  .dock.listening{box-shadow:0 0 0 8px rgba(255,138,92,.18),0 10px 0 rgba(43,35,24,.10)}
+
+  /* ---------- shelf ---------- */
+  .shelf{position:absolute;left:150px;right:150px;bottom:30px;display:flex;align-items:center;gap:10px;color:#7a6750;font-size:15px;z-index:6}
+  .shelf b{color:#5f4d37;letter-spacing:.02em;margin-right:4px;font-size:15px;white-space:nowrap}
+  .shelf .item{background:#fff7e8;border:2px dashed #dbc7a8;border-radius:999px;padding:6px 12px;white-space:nowrap;font-size:14px}
+  .shelf .item span{color:#b0763e;font-weight:700;margin-right:4px}
+  .shelf .grow{flex:1}
+  .shelfbtn{appearance:none;font:inherit;font-size:15px;font-weight:800;cursor:pointer;white-space:nowrap;
+    border:3px solid #3a2c1f;border-radius:999px;background:#fff;padding:7px 14px;box-shadow:0 4px 0 #3a2c1f}
+  .shelfbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #3a2c1f}
+  .shelfbtn.listenbtn{background:#ffe9d2}
+  .shelfbtn.lgbtn{background:#efe6ff;display:flex;align-items:center}
+  .shelfbtn.lgbtn .st{margin-left:8px;font-size:13px;font-weight:700;color:#6b5b45}
+  .hint{position:absolute;right:56px;bottom:8px;font-size:12px;color:#b09a80;z-index:6}
+
+  /* ---------- pages (in-stage overlays) ---------- */
+  .page{position:absolute;top:0;right:0;bottom:0;left:0;z-index:20;display:none;flex-direction:column;
+    background:rgba(255,247,232,.985);padding:36px 56px 30px}
+  .page.on{display:flex}
+  .phead{display:flex;align-items:center;gap:16px;flex:0 0 auto}
+  .phead h2{font-size:40px;font-weight:800}
+  .pclose{margin-left:auto;width:56px;height:56px;border-radius:50%;border:3px solid #3a2c1f;background:#fff;
+    font-size:28px;line-height:1;cursor:pointer;box-shadow:0 4px 0 #3a2c1f}
+  .psub{font-size:18px;color:#8a7862;margin-top:6px}
+
+  /* apps grid */
+  .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(3,1fr);gap:12px;margin-top:18px}
+  .cell{border:0;background:transparent;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+  .cell > * + *{margin-top:10px}
+  .cell .ci{width:92px;height:92px;border-radius:22px;background:#fffdf8;border:3px solid #3a2c1f;box-shadow:0 5px 0 rgba(43,35,24,.12);
+    display:grid;place-items:center;font-size:40px}
+  .cell .cn{font-size:19px;font-weight:700}
+  .cell.off .ci{opacity:.45;filter:grayscale(1)}
+  .cell.off .cn{color:#b3a999}
+  .cell.empty{pointer-events:none}
+  .cell.empty .ci{border-style:dashed;background:transparent;box-shadow:none;opacity:.4}
+  .cell.empty .cn{color:#cbbda6}
+
+  /* listen */
+  .listenwrap{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+  .lcol{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+  .lcol h3{font-size:22px;font-weight:800;color:#5f4d37}
+  .litem{display:flex;align-items:center;gap:14px;background:#fffdf8;border:3px solid #3a2c1f;border-radius:26px;
+    padding:14px 18px;cursor:pointer;box-shadow:0 5px 0 rgba(43,35,24,.10)}
+  .litem .lplay{width:56px;height:56px;border-radius:50%;background:#ff8a5c;border:3px solid #3a2c1f;flex:0 0 auto;
+    display:grid;place-items:center;font-size:22px}
+  .litem .lt{flex:1;min-width:0}
+  .litem .lt b{display:block;font-size:22px}
+  .litem .lt span{font-size:15px;color:#8a7862}
+  .litem.on{background:#fff1dc}
+  .litem .ldur{font-size:15px;color:#8a7862}
+  .lbar{flex:0 0 auto;display:flex;align-items:center;gap:14px;background:#fffdf8;border:3px solid #3a2c1f;border-radius:999px;
+    padding:10px 18px;margin-top:14px;box-shadow:0 5px 0 rgba(43,35,24,.10)}
+  .lbar button{appearance:none;border:3px solid #3a2c1f;background:#ff8a5c;border-radius:50%;width:50px;height:50px;cursor:pointer;font-size:18px}
+  .lbar .lname{font-weight:800;font-size:19px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+  .lbar .lprog{flex:1;height:12px;border-radius:99px;background:#f0e2cc;overflow:hidden}
+  .lbar .lprog i{display:block;height:100%;width:0;background:#ff8a5c}
+  .lbar .ltime{font-variant-numeric:tabular-nums;font-size:16px;color:#6b5b45;white-space:nowrap}
+
+  /* parent */
+  .pgrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:18px}
+  .panel{background:#fffdf8;border:3px solid #3a2c1f;border-radius:26px;padding:18px 22px;overflow:auto}
+  .panel h3{font-size:18px;color:#8a7862;letter-spacing:.08em;margin-bottom:12px}
+  .mrow{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:2px dashed #eddcbf}
+  .mrow:last-child{border-bottom:0}
+  .mrow .mi{width:46px;height:46px;border-radius:14px;background:#fff0da;display:grid;place-items:center;font-size:22px}
+  .mrow .mt{flex:1;min-width:0}
+  .mrow .mt b{display:block;font-size:20px}
+  .mrow .mt span{font-size:14px;color:#9a8c74}
+  .sw{width:60px;height:34px;border-radius:999px;border:3px solid #3a2c1f;background:#e8d8bf;position:relative;cursor:pointer}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #3a2c1f}
+  .sw.on{background:#7bd6a7}
+  .sw.on::after{left:28px}
+  .chips2{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+  .ch2{appearance:none;font:inherit;font-size:16px;font-weight:700;cursor:pointer;border:2px solid #3a2c1f;background:#fff;
+    border-radius:999px;padding:7px 14px}
+  .ch2.on{background:#ffd36b}
+  .pnum{font-size:44px;font-weight:800}
+  .pnum small{font-size:18px;font-weight:700;color:#8a7862;margin-left:6px}
+
+  /* pin */
+  .sheet{position:absolute;top:0;right:0;bottom:0;left:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(43,35,24,.45)}
+  .sheet.on{display:flex}
+  .pinbox{background:#fffdf8;border:4px solid #3a2c1f;border-radius:40px;padding:28px 30px 20px;width:400px;text-align:center;box-shadow:0 20px 0 rgba(43,35,24,.15)}
+  .pinbox h3{font-size:26px}
+  .pinbox .why{font-size:15px;color:#8a7862;margin:6px 0 14px}
+  .dots{display:flex;justify-content:center;gap:14px;margin-bottom:16px}
+  .dots i{width:16px;height:16px;border-radius:50%;border:3px solid #c9b99f;display:block}
+  .dots i.f{background:#ff8a5c;border-color:#3a2c1f}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .pad button{height:62px;border-radius:18px;border:3px solid #3a2c1f;background:#fff;font-size:26px;font-weight:800;cursor:pointer}
+  .pad button.act{font-size:15px;color:#8a7862}
+  .pinbox .ghost{margin-top:10px;border:0;background:none;font-size:15px;color:#8a7862;cursor:pointer;text-decoration:underline}
+  .pinbox .hint2{margin-top:4px;font-size:13px;color:#c0b09a}
+
+  .toast{position:absolute;left:50%;bottom:110px;transform:translate(-50%,16px);background:#2b2318;color:#fff;padding:14px 26px;border-radius:999px;
+    font-size:20px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:40}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+
+  button.hello{appearance:none;border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;padding:0}
+  .mename{font-weight:800}
+
+  /* ---------- 个人中心（孩子的） ---------- */
+  .mewrap{flex:1;min-height:0;display:grid;grid-template-columns:330px 1fr;gap:24px;margin-top:18px}
+  .mecard{background:#fffdf8;border:3px solid #3a2c1f;border-radius:26px;padding:20px;display:flex;flex-direction:column;align-items:center;overflow:auto}
+  .meav{width:110px;height:110px;border-radius:50%;background:var(--c,#ffb27a);border:4px solid #3a2c1f;display:grid;place-items:center;font-size:52px;font-weight:800}
+  .meav img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+  .mecard h3{font-size:30px;margin-top:8px}
+  .mecard .mep{font-size:16px;color:#8a7862;margin-top:2px}
+  .mekids{display:flex;margin-top:12px}
+  .mekid{border:2px solid #3a2c1f;background:#fff;border-radius:999px;padding:5px 14px;font-size:15px;font-weight:700;cursor:pointer}
+  .mekid + .mekid{margin-left:8px}
+  .mekid.on{background:#ffd36b}
+  .meweek{width:100%;margin-top:18px}
+  .meweek h4{font-size:15px;color:#8a7862;letter-spacing:.08em;margin-bottom:6px}
+  .mebars{display:flex;align-items:flex-end;height:86px}
+  .mebars i{flex:1;display:block;border-radius:6px 6px 3px 3px;background:#f0dfc4}
+  .mebars i.on{background:#ffb06b}
+  .mebars i + i{margin-left:6px}
+  .medays{display:flex;margin-top:4px}
+  .medays span{flex:1;text-align:center;font-size:12px;color:#a8967c}
+  .mejournal{background:#fffdf8;border:3px solid #3a2c1f;border-radius:26px;padding:16px 22px;overflow:auto}
+  .mejournal h3{font-size:22px;margin-bottom:4px}
+  .mejournal .sub{font-size:15px;color:#8a7862;margin-bottom:10px}
+  .jnote{background:#fff;border:2px solid #e2d2b8;border-radius:20px;padding:12px 16px;margin-top:12px}
+  .jnote .nh{display:flex;align-items:center;font-size:14px;color:#8a7862}
+  .jnote .nh > * + *{margin-left:.5em}
+  .jnote .pl{border-radius:999px;color:#fff;padding:1px 9px;font-size:12px}
+  .jnote .q{font-size:22px;font-weight:800;margin:.25em 0 .35em}
+  .jnote .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .jnote .cell{border-radius:12px;padding:.45em .7em;font-size:15px;line-height:1.4}
+  .jnote .cell i{display:block;font-style:normal;font-size:.8em;font-weight:800;opacity:.7}
+  .jnote .cell.mine{background:#fff6dd;border:1px solid rgba(230,180,40,.45)}
+  .jnote .cell.dou{background:#eef4ff;border:1px solid rgba(90,130,230,.35)}
+  .meempty{font-size:18px;color:#8a7862;padding:30px 0;text-align:center}
+
+  /* ---------- Chromium 83 兜底：flex gap 不支持 → 用 margin ---------- */
+  .hello > * + *{margin-left:14px}
+  .topright > * + *{margin-left:14px}
+  .streak > * + *{margin-left:8px}
+  .chips > *{margin-right:14px;margin-bottom:14px}
+  .listen > * + *{margin-left:9px}
+  .dock > * + *{margin-left:10px}
+  .shelf > * + *{margin-left:10px}
+  .phead > * + *{margin-left:16px}
+  .lcol > * + *{margin-top:12px}
+  .litem > * + *{margin-left:14px}
+  .lbar > * + *{margin-left:14px}
+  .mrow > * + *{margin-left:14px}
+  .chips2 > *{margin-right:10px;margin-bottom:10px}
+  .dots > * + *{margin-left:14px}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <div class="top">
+    <button class="hello" id="btnMe" title="个人中心">
+      <span class="day">周三 · 放学啦</span>
+      <span class="mename" id="meNameTop">小宝 ›</span>
+    </button>
+    <div class="topright">
+      <div class="streak"><span class="leaf"></span>好奇第 7 天</div>
+      <button class="dot" id="parentDot" title="家长中心" aria-label="家长中心"></button>
+    </div>
+  </div>
+
+  <div class="doodle d1">✦</div>
+  <div class="doodle d2">?</div>
+  <div class="doodle d3">✧</div>
+  <div class="doodle d4">✦</div>
+  <div class="doodle d5">?</div>
+
+  <div class="hero">
+    <div class="mascot" id="mascot" title="戳我一下">
+      <div class="sprout"><i class="stem"></i><i class="leaf l"></i><i class="leaf r"></i></div>
+      <div class="bean">
+        <div class="eyewrap l"><div class="eye"></div></div><div class="eyewrap r"><div class="eye"></div></div>
+        <div class="blush l"></div><div class="blush r"></div>
+        <div class="mouth"></div>
+      </div>
+      <div class="shadow"></div>
+    </div>
+
+    <div class="bubble">
+      <div id="speech">
+        <div class="kicker">小豆 · 你的 AI 搭子</div>
+        <h1>今天想<span class="hl">问倒我</span>，<br>还是<span class="hl hl-b">让我考考你</span>？</h1>
+        <div class="chips">
+          <button class="chip primary" data-act="quizme">我要考你</button>
+          <button class="chip" data-act="quizyou">你来考我</button>
+          <button class="chip" data-act="photo">拍个东西问你</button>
+        </div>
+        <div class="subline">打字、说话、扔张照片过来，都行。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock" id="dock">
+    <button class="iconbtn" id="micbtn" title="按住说话（示意）">
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3M8.5 21h7"/></svg>
+    </button>
+    <form id="ask" style="flex:1;display:flex;min-width:0">
+      <input id="input" placeholder="跟小豆说点什么…（也可以按左边说话）" autocomplete="off">
+    </form>
+    <button class="iconbtn" id="cambtn" title="拍照（示意）">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>
+    </button>
+    <button class="send" id="sendbtn" title="发送">
+      <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+
+  <div class="shelf">
+    <b>小豆的收藏夹</b>
+    <span class="item"><span>01</span>沉下去，还是浮起来</span>
+    <span class="item"><span>02</span>把月亮写成一颗糖</span>
+    <span class="item"><span>03</span>影子为什么跟着我</span>
+    <span class="grow"></span>
+    <button class="shelfbtn" id="btnApps">🧩 我的应用</button>
+    <button class="shelfbtn listenbtn" id="btnListen">🎧 听一听</button>
+    <button class="shelfbtn lgbtn" id="btnLG"><span>✦ 灵光工坊</span><span class="st" id="lgst">点一下领 30 分钟</span></button>
+  </div>
+  <div class="hint">原型 · 豆搭子桌面</div>
+
+  <!-- ============ 我的应用 ============ -->
+  <section class="page" id="pageApps">
+    <div class="phead">
+      <h2>我的应用</h2>
+      <button class="pclose" data-pclose>×</button>
+    </div>
+    <div class="psub">家长白名单 · 16 个</div>
+    <div class="grid" id="appGrid"></div>
+  </section>
+
+  <!-- ============ 听一听 ============ -->
+  <section class="page" id="pageListen">
+    <div class="phead">
+      <h2>听一听</h2>
+      <span class="psub" id="lquota" style="margin-top:0">今天还可以听 15:00</span>
+      <button class="pclose" data-pclose>×</button>
+    </div>
+    <div class="listenwrap">
+      <div class="lcol" id="colStory"></div>
+      <div class="lcol" id="colMusic"></div>
+    </div>
+    <div class="lbar">
+      <button id="lbtn">▶</button>
+      <span class="lname" id="lname">还没选</span>
+      <span class="lprog"><i id="lfill"></i></span>
+      <span class="ltime" id="ltime">0:00 / 0:00</span>
+    </div>
+  </section>
+
+  <!-- ============ 家长中心 ============ -->
+  <section class="page" id="pageParent">
+    <div class="phead">
+      <h2>家长中心</h2>
+      <button class="pclose" data-pclose>×</button>
+    </div>
+    <div class="pgrid">
+      <div class="panel">
+        <h3>桌面上有什么</h3>
+        <div id="modList"></div>
+        <h3 style="margin-top:14px">听一听 · 每天</h3>
+        <div class="chips2" id="lquotaChips"></div>
+      </div>
+      <div class="panel">
+        <h3>今天用了多久</h3>
+        <div class="pnum">44<small>分钟</small></div>
+        <h3 style="margin-top:16px">每天最多</h3>
+        <div class="chips2" id="limitChips"></div>
+        <h3 style="margin-top:16px">探究时段怎么开</h3>
+        <div class="chips2" id="ruleChips"></div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ============ 个人中心 ============ -->
+  <section class="page" id="pageMe">
+    <div class="phead">
+      <h2>我的</h2>
+      <button class="pclose" data-pclose>×</button>
+    </div>
+    <div class="mewrap">
+      <aside class="mecard" id="meCard">
+        <div class="meav" id="meAv">宇</div>
+        <h3 id="meName">小宇</h3>
+        <div class="mep" id="meSub">好奇第 7 天 · 12 颗 ★</div>
+        <div class="mekids" id="meKids"></div>
+        <div class="meweek">
+          <h4>这一周</h4>
+          <div class="mebars" id="meBars"></div>
+          <div class="medays" id="meDays"></div>
+        </div>
+      </aside>
+      <section class="mejournal">
+        <h3>好奇心手账</h3>
+        <div class="sub" id="meJSub">共 3 篇</div>
+        <div id="meNotes"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ 活页课本 ============ -->
+  <section class="page" id="pageBook">
+    <div class="phead">
+      <h2>活页课本</h2>
+      <span class="psub" style="margin-top:0">离线版 · 33 册教材 · 250 张活页</span>
+      <button class="pclose" data-pclose>×</button>
+    </div>
+    <iframe id="bkFrame" title="活页课本" style="flex:1;min-height:0;width:100%;border:0;border-radius:18px;background:#1b1208;margin-top:14px"></iframe>
+  </section>
+
+  <!-- ============ 光的另一端（伴学空间短片） ============ -->
+  <section class="page" id="pageFilm">
+    <div class="phead">
+      <h2>光的另一端</h2>
+      <span class="psub" style="margin-top:0">伴学空间 · 86 秒短片 + 折射实验</span>
+      <button class="pclose" data-pclose>×</button>
+    </div>
+    <iframe id="fmFrame" title="光的另一端" style="flex:1;min-height:0;width:100%;border:0;border-radius:18px;background:#f5f2e9;margin-top:14px"></iframe>
+  </section>
+
+  <!-- ============ 家长密码 ============ -->
+  <div class="sheet" id="pinSheet">
+    <div class="pinbox" id="pinBox">
+      <h3>家长确认</h3>
+      <p class="why" id="pinWhy">输入 4 位家长密码</p>
+      <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+      <div class="pad" id="pad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button class="act" data-k="c">清空</button><button data-k="0">0</button><button class="act" data-k="b">⌫</button>
+      </div>
+      <button class="ghost" id="pinCancel">先不进去了</button>
+      <p class="hint2">原型演示密码：2468</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function(){
+
+  /* ---- WebView 83 上 tap 有时只出 pointer 事件、不派发 click → 自己补一发 ---- */
+  (function(){
+    var pdX = 0, pdY = 0, pendEl = null, pendTimer = null, nativeClicked = false, synthNow = false, suppressUntil = 0;
+    document.addEventListener('click', function(e){
+      if (synthNow) return;
+      if (Date.now() < suppressUntil) { suppressUntil = 0; e.stopPropagation(); e.preventDefault(); return; }
+      nativeClicked = true; clearTimeout(pendTimer); pendEl = null;
+    }, true);
+    document.addEventListener('pointerdown', function(e){ pdX = e.clientX; pdY = e.clientY; nativeClicked = false; }, true);
+    document.addEventListener('pointerup', function(e){
+      if (Math.abs(e.clientX - pdX) + Math.abs(e.clientY - pdY) > 16) return;
+      pendEl = e.target; clearTimeout(pendTimer);
+      pendTimer = setTimeout(function(){
+        if (nativeClicked || !pendEl) return;
+        var el = pendEl; pendEl = null;
+        synthNow = true; suppressUntil = Date.now() + 700;
+        try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+        catch (err) { if (el.click) el.click(); }
+        synthNow = false;
+      }, 300);
+    }, true);
+  })();
+
+  var stage = document.getElementById('stage');
+  function fit(){
+    var w = document.documentElement.clientWidth || window.innerWidth;
+    var h = document.documentElement.clientHeight || window.innerHeight;
+    var s = Math.min(w/1440, h/900);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  var NATIVE = (typeof window.desk !== 'undefined' && window.desk) ? window.desk : null;
+  var speech = document.getElementById('speech');
+  var mascot = document.getElementById('mascot');
+  var dock = document.getElementById('dock');
+  var input = document.getElementById('input');
+  var toastEl = document.getElementById('toast');
+  var toastT = null;
+  function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove('on'); }, 1800); }
+
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function say(html){ speech.innerHTML = html; speech.classList.remove('pop'); void speech.offsetWidth; speech.classList.add('pop'); }
+  var INITIAL = speech.innerHTML;
+
+  var screens = {
+    quizme: function(){ say('' +
+      '<div class="kicker">轮到你出题</div>' +
+      '<h1 class="q">把一个鸡蛋放进一杯<b>清水</b>里，<br>它会——</h1>' +
+      '<div class="chips">' +
+        '<button class="chip" data-act="egg-sink">沉下去</button>' +
+        '<button class="chip" data-act="egg-float">浮起来</button>' +
+      '</div>' +
+      '<div class="subline">选一个。选错也没关系，真的。</div>');
+    },
+    'egg-sink': function(){ say('' +
+      '<div class="kicker">答对了</div>' +
+      '<h1 class="q">对，清水里它会沉。<br>那加一勺盐之后呢？</h1>' +
+      '<div class="chips">' +
+        '<button class="chip" data-act="egg-still">还是沉</button>' +
+        '<button class="chip primary" data-act="egg-salt-float">浮起来</button>' +
+        '<button class="chip" data-act="egg-salty">变成咸蛋</button>' +
+      '</div>' +
+      '<div class="subline">想不出来也可以点「变成咸蛋」。</div>');
+    },
+    'egg-still': function(){ say('' +
+      '<div class="kicker">差一点</div>' +
+      '<h1 class="q">盐水比清水「更重」，<br>托得住鸡蛋。</h1>' +
+      '<div class="chips"><button class="chip primary" data-act="egg-salt-float">再猜一次</button></div>');
+    },
+    'egg-salt-float': function(){ say('' +
+      '<div class="kicker">这题算你赢</div>' +
+      '<h1 class="q">在浓盐水里，鸡蛋真的会浮起来。<br>死海大概就是这么回事。</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="quizme">再出一题</button>' +
+        '<button class="chip" data-act="quizyou">换你考我</button>' +
+        '<button class="chip" data-act="home">回到主页</button>' +
+      '</div>');
+    },
+    'egg-salty': function(){ say('' +
+      '<div class="kicker">哈哈哈</div>' +
+      '<h1 class="q">咸蛋是腌出来的，<br>不是浮出来的。</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="egg-salt-float">那正确答案呢</button>' +
+        '<button class="chip" data-act="home">回到主页</button>' +
+      '</div>');
+    },
+    'egg-float': function(){ say('' +
+      '<div class="kicker">再想想</div>' +
+      '<h1 class="q">鸡蛋比同体积的清水<br>重一点点。</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="egg-sink">我改：沉下去</button>' +
+        '<button class="chip" data-act="home">不玩了</button>' +
+      '</div>' +
+      '<div class="subline">提示：往水里加盐，它会改变主意。</div>');
+    },
+    quizyou: function(){ say('' +
+      '<div class="kicker">轮到我出题</div>' +
+      '<h1 class="q">拿一张纸盖住半杯水，<br>倒过来，水会掉吗？</h1>' +
+      '<div class="chips">' +
+        '<button class="chip" data-act="paper-drop">会掉下来</button>' +
+        '<button class="chip primary" data-act="paper-hold">不会掉</button>' +
+      '</div>' +
+      '<div class="subline">先别急着动手，先猜。</div>');
+    },
+    'paper-drop': function(){ say('' +
+      '<div class="kicker">再猜一次</div>' +
+      '<h1 class="q">直觉会这么想。可是——<br>空气也在使劲儿。</h1>' +
+      '<div class="chips"><button class="chip primary" data-act="paper-hold">我再选：不会掉</button></div>');
+    },
+    'paper-hold': function(){ say('' +
+      '<div class="kicker">答对啦</div>' +
+      '<h1 class="q">不会掉！<br>大气压把纸按住了。</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="quizme">换你出题</button>' +
+        '<button class="chip" data-act="home">回到主页</button>' +
+      '</div>' +
+      '<div class="subline">真的可以试试，手稳一点。</div>');
+    },
+    photo: function(){ say('' +
+      '<div class="kicker">拍照</div>' +
+      '<h1 class="q">把想问的东西<br>放到镜头下面。</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="snap">咔嚓</button>' +
+        '<button class="chip" data-act="home">算了</button>' +
+      '</div>' +
+      '<div class="subline">作业、课本、一只虫子，都可以。</div>');
+    },
+    snap: function(){ say('' +
+      '<div class="kicker">已拍下</div>' +
+      '<h1 class="q">拍到了一道浮力题。<br>你想先猜，还是直接听我讲？</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="quizme">先猜</button>' +
+        '<button class="chip" data-act="explain">直接讲</button>' +
+      '</div>' +
+      '<div class="subline">已识别 1 道题 · 已放进今天的对话</div>');
+    },
+    explain: function(){ say('' +
+      '<div class="kicker">好，只说一遍</div>' +
+      '<h1 class="q">在水里，物体受到的浮力<br>等于它排开的水重。</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="quizme">那我考考你</button>' +
+        '<button class="chip" data-act="home">回到主页</button>' +
+      '</div>');
+    },
+    home: function(){ say(INITIAL); }
+  };
+
+  stage.addEventListener('click', function(e){
+    var t = e.target.closest('[data-act]');
+    if (!t) return;
+    var act = t.getAttribute('data-act');
+    if (screens[act]) screens[act]();
+  });
+
+  mascot.addEventListener('click', function(){
+    mascot.classList.remove('wobble'); void mascot.offsetWidth; mascot.classList.add('wobble');
+    mascot.classList.remove('hop'); void mascot.offsetWidth; mascot.classList.add('hop');
+    say('' +
+      '<div class="kicker">嘿嘿</div>' +
+      '<h1 class="q">别戳啦，好痒！<br>先告诉我，今天想玩什么？</h1>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="quizme">我要考你</button>' +
+        '<button class="chip" data-act="quizyou">你来考我</button>' +
+        '<button class="chip" data-act="home">回到主页</button>' +
+      '</div>');
+  });
+
+  /* 小土豆的眼睛：跟着手指走 + 时不时东张西望 */
+  (function(){
+    var wraps = document.querySelectorAll('.eyewrap');
+    function look(x, y){
+      var r = mascot.getBoundingClientRect();
+      var cx = r.left + r.width / 2, cy = r.top + r.height * 0.42;
+      var dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var k = Math.min(1, d / 260);
+      var ex = Math.round(dx / d * 7 * k), ey = Math.round(dy / d * 5 * k);
+      for (var i = 0; i < wraps.length; i++) wraps[i].style.transform = 'translate(' + ex + 'px,' + ey + 'px)';
+    }
+    function home(){ for (var i = 0; i < wraps.length; i++) wraps[i].style.transform = 'translate(0,0)'; }
+    document.addEventListener('pointermove', function(e){ look(e.clientX, e.clientY); });
+    document.addEventListener('pointerdown', function(e){ look(e.clientX, e.clientY); });
+    setInterval(function(){
+      if (Math.random() < .65) { look(Math.random() * innerWidth, Math.random() * innerHeight * .7); setTimeout(home, 800); }
+    }, 5200);
+  })();
+
+  /* 小土豆的低帧率动效：这台 WebView 把 CSS 动画按 60fps 整页重绘（一个动画就 ≈ 烧掉一个核），
+     改成 6fps 的 JS 驱动 —— 看起来一样在动，CPU 只有几十分之一 */
+  (function(){
+    var sp = mascot.querySelector('.sprout'), bn = mascot.querySelector('.bean');
+    var eyes = mascot.querySelectorAll('.eye');
+    var ph = Math.random() * 6.283, t0 = performance.now(), nextBlink = t0 + 2500, blinkUntil = 0;
+    function tick(){
+      var now = performance.now();
+      if (document.querySelector('.page.on')) return;      // 被别的页盖住时不做（别白烧）
+      var t = now - t0, a = Math.sin(t / 5200 * 6.283 + ph);
+      mascot.style.transform = 'translateY(' + (a * 6).toFixed(1) + 'px) rotate(' + (a * .8).toFixed(2) + 'deg)';
+      bn.style.transform = 'scale(' + (1 + a * .012).toFixed(3) + ',' + (1 - a * .012).toFixed(3) + ')';
+      sp.style.transform = 'translateX(-50%) rotate(' + (Math.sin(t / 1800) * 2.2).toFixed(2) + 'deg)';
+      if (now >= nextBlink) { blinkUntil = now + 150; nextBlink = now + 3000 + Math.random() * 3500; }
+      var ey = now < blinkUntil ? '.12' : '1';
+      for (var i = 0; i < eyes.length; i++) eyes[i].style.transform = 'scaleY(' + ey + ')';
+    }
+    setInterval(tick, 170);   // ≈ 6fps
+    tick();
+  })();
+
+  document.getElementById('ask').addEventListener('submit', function(e){
+    e.preventDefault();
+    var v = input.value.trim(); if (!v) return;
+    input.value = '';
+    if (NATIVE && NATIVE.askDoubao) {
+      /* 真打通：把这句话交给豆包爱学的「问答」页（无障碍自动填入 + 点发送） */
+      say('' +
+        '<div class="kicker">你刚刚说</div>' +
+        '<h1 class="q">「' + esc(v) + '」</h1>' +
+        '<p class="reply">小豆：这句话我带给豆包啦，看它怎么答你。</p>');
+      NATIVE.askDoubao(v);
+      return;
+    }
+    say('' +
+      '<div class="kicker">你刚刚说</div>' +
+      '<h1 class="q">「' + esc(v) + '」</h1>' +
+      '<p class="reply">小豆：听见了。想先听我出个题，还是你讲讲为什么？</p>' +
+      '<div class="chips">' +
+        '<button class="chip primary" data-act="quizme">你出一道</button>' +
+        '<button class="chip" data-act="home">回到主页</button>' +
+      '</div>' +
+      '<div class="subline">示意 — 真机这一步会把话交给豆包。</div>');
+  });
+  document.getElementById('sendbtn').addEventListener('click', function(){ document.getElementById('ask').requestSubmit(); });
+  document.getElementById('micbtn').addEventListener('click', function(){
+    if (NATIVE && NATIVE.openDoubaoQA) {
+      /* 语音走豆包爱学的「按住说话」（WebView 自己识别不了，也不该再假装在听） */
+      toast('去豆包爱学，按住下面说话就行');
+      NATIVE.openDoubaoQA();
+      return;
+    }
+    dock.classList.add('listening');
+    say('' +
+      '<div class="kicker">小豆在听</div>' +
+      '<div class="listen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="subline">……说完松开。（这是示意的聆听状态）</div>' +
+      '<div class="chips"><button class="chip" data-act="home">停</button></div>');
+  });
+  document.getElementById('cambtn').addEventListener('click', function(){ screens.photo(); });
+  document.addEventListener('click', function(e){ if (!e.target.closest('#micbtn')) dock.classList.remove('listening'); });
+
+  /* ================= 页面开合 ================= */
+  function openPage(id){ document.getElementById(id).classList.add('on'); }
+  function lbPause(on){ try { var f = document.getElementById('bkFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ lbPause: !!on }, '*'); } catch (e) {} }
+  function fmPause(on){ try { var f = document.getElementById('fmFrame'); if (f && f.contentWindow) f.contentWindow.postMessage({ filmPause: !!on }, '*'); } catch (e) {} }
+  function closePages(){
+    Array.prototype.forEach.call(document.querySelectorAll('.page'), function(p){
+      if (p.classList.contains('on') && p.id === 'pageBook') lbPause(true);   // 3D 书页收起来 → 暂停 iframe 的渲染循环（不然它 hidden 后 rAF 照跑，一直烧 CPU）
+      if (p.classList.contains('on') && p.id === 'pageFilm') fmPause(true);   // 短片页收起来 → 暂停播放（不然声音还在后台放）
+      p.classList.remove('on');
+    });
+  }
+  document.addEventListener('click', function(e){ if (e.target.closest('[data-pclose]')) closePages(); });
+
+  /* ================= 我的应用 ================= */
+  var APPS = [
+    {n:'活页课本', i:'📖', on:true}, {n:'光的另一端', i:'💡', on:true}, {n:'聪聪学堂', i:'🎓', on:true},
+    {n:'豆包爱学', i:'豆', on:true}, {n:'听一听', i:'🎧', on:true}, {n:'相机', i:'📷', on:true},
+    {n:'相册', i:'🖼', on:true}, {n:'录音机', i:'🎙', on:true}, {n:'计算器', i:'🧮', on:true},
+    {n:'时钟', i:'⏰', on:true}, {n:'画板', i:'🎨', on:true},
+    {n:'词典', i:'📖', on:true}, {n:'备忘录', i:'📝', on:false}, {n:'浏览器', i:'🌐', on:false},
+    {n:'设置', i:'⚙️', on:false}, {n:'高拍仪', i:'🖨', on:false}
+  ];
+  (function renderApps(){
+    var g = document.getElementById('appGrid');
+    g.innerHTML = APPS.map(function(a){
+      return '<button class="cell' + (a.on ? '' : ' off') + '" data-app="' + a.n + '"><span class="ci">' + a.i + '</span><span class="cn">' + a.n + '</span></button>';
+    }).join('');
+    while (g.children.length < 21) { var d = document.createElement('div'); d.className = 'cell empty'; d.innerHTML = '<span class="ci">·</span><span class="cn">空</span>'; g.appendChild(d); }
+  })();
+  document.getElementById('btnApps').addEventListener('click', function(){ openPage('pageApps'); });
+  document.getElementById('appGrid').addEventListener('click', function(e){
+    var c = e.target.closest('.cell'); if (!c) return;
+    var n = c.getAttribute('data-app'); if (!n) return;
+    if (c.classList.contains('off')) { toast(n + ' 没开 · 要家长点头'); return; }
+    if (n === '听一听') { closePages(); openPage('pageListen'); return; }
+    if (n === '活页课本') { closePages(); openBook(); return; }
+    if (n === '光的另一端') { closePages(); openFilm(); return; }
+    if (n === '聪聪学堂') { if (NATIVE) { if (!NATIVE.openPackage('com.chinastudyfree.app')) toast('这台机器上还没装聪聪学堂'); } else toast('打开 聪聪学堂'); return; }
+    if (n === '豆包爱学') { if (NATIVE) NATIVE.openPackage('com.aitutor.hippo'); else toast('打开 豆包爱学'); return; }
+    toast('打开 ' + n + '（示意）');
+  });
+
+  /* ================= 听一听 ================= */
+  var AUDIO = [
+    { g:'故事', name:'小马过河', src:'listen/xiaoma.m4a', dur:76 },
+    { g:'故事', name:'乌鸦喝水', src:'listen/wuya.m4a', dur:43 },
+    { g:'故事', name:'龟兔赛跑', src:'listen/guitu.m4a', dur:38 },
+    { g:'轻音乐', name:'音乐盒小曲', src:'listen/qingyin.m4a', dur:59 }
+  ];
+  var au = new Audio();
+  var curIdx = -1;
+  var quotaTotal = 15 * 60;     // 家长中心可改
+  var quotaLeft = 15 * 60;
+  var quotaTimer = null;
+
+  function mmss(s){ s = Math.max(0, Math.round(s)); var m = Math.floor(s/60); var x = s%60; return m + ':' + (x<10?'0':'') + x; }
+  function paintQuota(){ document.getElementById('lquota').textContent = '今天还可以听 ' + mmss(quotaLeft); }
+
+  function renderListen(){
+    var cols = { '故事': document.getElementById('colStory'), '轻音乐': document.getElementById('colMusic') };
+    Object.keys(cols).forEach(function(k){ cols[k].innerHTML = '<h3>' + k + '</h3>'; });
+    AUDIO.forEach(function(a, i){
+      var el = document.createElement('div');
+      el.className = 'litem' + (i === curIdx ? ' on' : '');
+      el.setAttribute('data-a', i);
+      el.innerHTML = '<span class="lplay">▶</span><span class="lt"><b>' + a.name + '</b><span>' + (a.g === '故事' ? '小豆讲故事' : '放松一下') + '</span></span><span class="ldur">' + mmss(a.dur) + '</span>';
+      cols[a.g].appendChild(el);
+    });
+    paintQuota();
+  }
+
+  function selectTrack(i){
+    curIdx = i; var a = AUDIO[i];
+    au.src = a.src;
+    document.getElementById('lname').textContent = a.name;
+    document.getElementById('ltime').textContent = '0:00 / ' + mmss(a.dur);
+    renderListen();
+  }
+  function playTrack(i){
+    if (quotaLeft <= 0) { toast('今天听够啦，明天再来'); return; }
+    if (i !== curIdx) selectTrack(i);
+    au.play().then(function(){ setPlaying(true); }).catch(function(){ toast('（原型里点一下播放）'); });
+  }
+  function setPlaying(on){
+    document.getElementById('lbtn').textContent = on ? '⏸' : '▶';
+    if (on) {
+      if (!quotaTimer) quotaTimer = setInterval(function(){
+        quotaLeft = Math.max(0, quotaLeft - 1); paintQuota();
+        if (quotaLeft <= 0) { au.pause(); setPlaying(false); toast('今天听够啦，明天再来'); }
+      }, 1000);
+    } else if (quotaTimer) { clearInterval(quotaTimer); quotaTimer = null; }
+  }
+  document.getElementById('btnListen').addEventListener('click', function(){ renderListen(); openPage('pageListen'); });
+  document.getElementById('colStory').addEventListener('click', function(e){ var it = e.target.closest('.litem'); if (it) playTrack(+it.getAttribute('data-a')); });
+  document.getElementById('colMusic').addEventListener('click', function(e){ var it = e.target.closest('.litem'); if (it) playTrack(+it.getAttribute('data-a')); });
+  document.getElementById('lbtn').addEventListener('click', function(){
+    if (!au.src) { playTrack(0); return; }
+    if (au.paused) { if (quotaLeft <= 0) { toast('今天听够啦，明天再来'); return; } au.play(); setPlaying(true); }
+    else { au.pause(); setPlaying(false); }
+  });
+  au.addEventListener('timeupdate', function(){
+    if (curIdx < 0) return;
+    var d = au.duration || AUDIO[curIdx].dur;
+    document.getElementById('lfill').style.width = Math.min(100, au.currentTime / d * 100) + '%';
+    document.getElementById('ltime').textContent = mmss(au.currentTime) + ' / ' + mmss(d);
+  });
+  au.addEventListener('ended', function(){ setPlaying(false); });
+  document.addEventListener('click', function(e){ if (e.target.closest('[data-pclose]') && !au.paused) { au.pause(); setPlaying(false); } });
+
+  /* ================= 灵光工坊（每天 30 分钟） ================= */
+  var LG = { quotaMin: 30, until: 0, spent: 0, timer: null };
+  var lgst = document.getElementById('lgst');
+  function lgKey(){ var d = new Date(); return 'lgq-dazi-' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate(); }
+  function lgLoad(){ try { var v = JSON.parse(localStorage.getItem(lgKey()) || '{}'); LG.until = v.until || 0; LG.spent = v.spent || 0; } catch(e){ LG.until = 0; LG.spent = 0; } }
+  function lgSave(){ try { localStorage.setItem(lgKey(), JSON.stringify({ until: LG.until, spent: LG.spent })); } catch(e){} }
+  function lgLeft(){ return Math.max(0, Math.ceil((LG.until - Date.now()) / 1000)); }
+  function paintLG(){
+    var left = lgLeft();
+    if (left > 0) lgst.textContent = '剩 ' + mmss(left) + ' · 点开灵光';
+    else if (LG.spent >= LG.quotaMin * 60) lgst.textContent = '今天用完啦 · 明天再来';
+    else lgst.textContent = '点一下领 30 分钟';
+  }
+  function lgTick(){ if (LG.until && Date.now() >= LG.until) { LG.spent = LG.quotaMin * 60; LG.until = 0; lgSave(); if (LG.timer) { clearInterval(LG.timer); LG.timer = null; } paintLG(); toast('时间到 · 灵光工坊收起来了'); return; } paintLG(); }
+  function openLG(){
+    if (lgLeft() > 0) {
+      if (NATIVE) { if (!NATIVE.openPackage('com.antgroup.leopard.android')) toast('这台机器上还没装灵光'); }
+      else toast('（真机会打开 灵光）');
+      return;
+    }
+    if (LG.spent >= LG.quotaMin * 60) { toast('今天的探究时间用完啦，明天再来'); return; }
+    LG.until = Date.now() + LG.quotaMin * 60000; lgSave(); paintLG();
+    toast('探究时段开始：30 分钟');
+    if (!LG.timer) LG.timer = setInterval(lgTick, 1000);
+  }
+  document.getElementById('btnLG').addEventListener('click', openLG);
+  lgLoad(); paintLG();
+  if (LG.until > Date.now()) { if (!LG.timer) LG.timer = setInterval(lgTick, 1000); }
+
+  /* ================= 家长中心 ================= */
+  var MODS = [
+    { icon:'豆', name:'豆包爱学', desc:'唯一常驻学习入口', on:true, locked:true },
+    { icon:'🧩', name:'我的应用', desc:'白名单 14 个', on:true },
+    { icon:'🎧', name:'听一听', desc:'故事 · 轻音乐 · 每天 15 分钟', on:true },
+    { icon:'✦', name:'灵光工坊', desc:'每天自取 30 分钟', on:true }
+  ];
+  function renderParent(){
+    document.getElementById('modList').innerHTML = MODS.map(function(m, i){
+      return '<div class="mrow"><div class="mi">' + m.icon + '</div><div class="mt"><b>' + m.name + '</b><span>' + m.desc + '</span></div>' +
+        '<button class="sw' + (m.on ? ' on' : '') + '" data-mod="' + i + '"></button></div>';
+    }).join('');
+    document.getElementById('lquotaChips').innerHTML = [10,15,20,0].map(function(v){
+      return '<button class="ch2' + (v === 15 ? ' on' : '') + '" data-lq="' + v + '">' + (v ? v + ' 分钟' : '不设限') + '</button>';
+    }).join('');
+    document.getElementById('limitChips').innerHTML = [30,45,60,90,0].map(function(v, i){
+      return '<button class="ch2' + (i === 2 ? ' on' : '') + '" data-lim="' + v + '">' + (v ? v + ' 分钟' : '不设限') + '</button>';
+    }).join('');
+    document.getElementById('ruleChips').innerHTML = [['quota','每天自取 30 分'],['manual','手动开'],['window','19:00–19:30'],['stars','3 颗星换 15 分']].map(function(r, i){
+      return '<button class="ch2' + (i === 0 ? ' on' : '') + '" data-rule="' + r[0] + '">' + r[1] + '</button>';
+    }).join('');
+  }
+  renderParent();
+  document.getElementById('pageParent').addEventListener('click', function(e){
+    var sw = e.target.closest('[data-mod]');
+    if (sw) { var m = MODS[+sw.getAttribute('data-mod')]; if (m.locked) { toast('豆包爱学是唯一入口，关不掉'); return; } m.on = !m.on; sw.classList.toggle('on', m.on); toast(m.name + (m.on ? ' 已打开' : ' 已关闭')); return; }
+    var lq = e.target.closest('[data-lq]');
+    if (lq) { var v = +lq.getAttribute('data-lq'); Array.prototype.forEach.call(document.querySelectorAll('[data-lq]'), function(x){ x.classList.toggle('on', x === lq); }); quotaTotal = v ? v * 60 : 99999; quotaLeft = quotaTotal; paintQuota(); toast('听一听：' + (v ? v + ' 分钟/天' : '不设限')); return; }
+    var lim = e.target.closest('[data-lim]'); if (lim) { Array.prototype.forEach.call(document.querySelectorAll('[data-lim]'), function(x){ x.classList.toggle('on', x === lim); }); toast('每天最多：' + lim.textContent); return; }
+    var ru = e.target.closest('[data-rule]'); if (ru) { Array.prototype.forEach.call(document.querySelectorAll('[data-rule]'), function(x){ x.classList.toggle('on', x === ru); }); toast('探究时段：' + ru.textContent); return; }
+  });
+
+  /* ================= PIN ================= */
+  var pin = '2468', pbuf = '', pcb = null;
+  function askPin(why, cb){ pbuf=''; pcb=cb; document.getElementById('pinWhy').textContent = why || '输入 4 位家长密码'; paintDots(); document.getElementById('pinSheet').classList.add('on'); }
+  function paintDots(){ Array.prototype.forEach.call(document.querySelectorAll('#dots i'), function(d,i){ d.classList.toggle('f', i < pbuf.length); }); }
+  function pinKey(k){
+    if (k==='c') pbuf=''; else if (k==='b') pbuf=pbuf.slice(0,-1); else if (pbuf.length<4) pbuf+=k;
+    paintDots();
+    if (pbuf.length===4) {
+      var ok = NATIVE ? NATIVE.checkPin(pbuf) : (pbuf===pin);
+      if (ok) { var cb=pcb; pcb=null; pbuf=''; document.getElementById('pinSheet').classList.remove('on'); if (cb) cb(); }
+      else { toast('密码不对，再想想'); pbuf=''; paintDots(); }
+    }
+  }
+  document.getElementById('pad').addEventListener('click', function(e){ var b = e.target.closest('button'); if (b) pinKey(b.getAttribute('data-k')); });
+  document.getElementById('pinCancel').addEventListener('click', function(){ document.getElementById('pinSheet').classList.remove('on'); pbuf=''; pcb=null; });
+  document.getElementById('parentDot').addEventListener('click', function(){ askPin('进入家长中心', function(){ renderParent(); openPage('pageParent'); }); });
+
+
+  /* ================= 个人中心（好奇心手账） ================= */
+  var KIDS = {
+    xiaoyu: { name:'小宝', av:'img/kid-1.png', c:'#ffb27a', days:7, stars:12, bars:[1,2,0,1,2,1,2],
+      entries:[
+        {d:'12月22日', planet:'科学星', pc:'#2f9e7a', q:'葡萄干掉进雪碧里会怎样？', a:'它自己会游泳！沉下去又浮上来。', s:'气泡趴在葡萄干身上把它托上来；到水面气泡破了，它又沉下去。像在呼吸。'},
+        {d:'12月21日', planet:'语文星', pc:'#c8940a', q:'给月亮写一个比喻', a:'月亮像刚洗过的白勺子。', s:'干净、具体、有点怪。好比喻不是漂亮，是你见过。'},
+        {d:'12月20日', planet:'数学星', pc:'#d2603a', q:'用 4 个 4，算出 24', a:'(4 + 4) × (4 − 4 ÷ 4) = 24', s:'对。还能想出第二种吗？'}
+      ] },
+    duoduo: { name:'朵朵', av:'img/kid-2.png', c:'#8fd6ff', days:3, stars:5, bars:[0,1,1,0,1,0,2],
+      entries:[
+        {d:'12月22日', planet:'世界星', pc:'#5b6bd6', q:'跳进穿过地心的洞，会到哪里？', a:'从另一边出来，然后又掉回来。', s:'对。你会变成地球的钟摆，永远荡来荡去。'}
+      ] },
+    xiaoman: { name:'小满', av:'img/kid-3.png', c:'#b7e37a', days:1, stars:0, bars:[0,0,0,0,0,0,0], entries:[] }
+  };
+  var curKid = 'xiaoyu';
+  function renderMe(){
+    var k = KIDS[curKid];
+    var av = document.getElementById('meAv');
+    if (k.av.indexOf('img/') === 0) { av.innerHTML = '<img src="' + k.av + '" alt="">'; }
+    else { av.textContent = k.av; }
+    av.style.setProperty('--c', k.c);
+    var top = document.getElementById('meNameTop'); if (top) top.textContent = k.name + ' ›';
+    document.getElementById('meName').textContent = k.name;
+    document.getElementById('meSub').textContent = '好奇第 ' + k.days + ' 天 · ' + k.stars + ' 颗 ★';
+    document.getElementById('meKids').innerHTML = Object.keys(KIDS).map(function(id){
+      return '<button class="mekid' + (id === curKid ? ' on' : '') + '" data-mekid="' + id + '">' + KIDS[id].name + '</button>';
+    }).join('');
+    var mx = 1; k.bars.forEach(function(v){ if (v > mx) mx = v; });
+    document.getElementById('meBars').innerHTML = k.bars.map(function(v){
+      return '<i class="' + (v ? 'on' : '') + '" style="height:' + Math.max(8, v / mx * 100) + '%"></i>';
+    }).join('');
+    document.getElementById('meDays').innerHTML = ['一','二','三','四','五','六','日'].map(function(d){ return '<span>' + d + '</span>'; }).join('');
+    document.getElementById('meJSub').textContent = '共 ' + k.entries.length + ' 篇 · 已收下 ' + k.stars + ' 颗星';
+    var html = '';
+    if (!k.entries.length) html = '<div class="meempty">还没写下第一篇 —— 问问小豆一个大问题吧。</div>';
+    k.entries.forEach(function(e){
+      html += '<article class="jnote">' +
+        '<div class="nh"><span>' + e.d + '</span><span class="pl" style="background:' + e.pc + '">' + e.planet + '</span><span style="margin-left:auto">★</span></div>' +
+        '<div class="q">' + e.q + '</div>' +
+        '<div class="row2"><div class="cell mine"><i>我猜</i>' + e.a + '</div><div class="cell dou"><i>小豆说</i>' + e.s + '</div></div>' +
+      '</article>';
+    });
+    document.getElementById('meNotes').innerHTML = html;
+  }
+  document.getElementById('btnMe').addEventListener('click', function(){ renderMe(); openPage('pageMe'); });
+  document.getElementById('meKids').addEventListener('click', function(e){
+    var b = e.target.closest('[data-mekid]'); if (!b) return;
+    curKid = b.getAttribute('data-mekid'); renderMe();
+  });
+
+  var bkFrame = document.getElementById('bkFrame');
+  function openBook(){
+    closePages();
+    if (!bkFrame.getAttribute('src')) bkFrame.setAttribute('src', 'https://livebook.local/');
+    openPage('pageBook');
+    lbPause(false);
+  }
+  var fmFrame = document.getElementById('fmFrame');
+  function openFilm(){
+    closePages();
+    if (!fmFrame.getAttribute('src')) fmFrame.setAttribute('src', 'https://companion.local/film/?play=1');
+    openPage('pageFilm');
+    try { if (fmFrame.contentWindow) fmFrame.contentWindow.postMessage({ filmPause: false, filmResume: true }, '*'); } catch (e) {}
+  }
+
+  window.__dazi = { openPage: openPage, closePages: closePages, AUDIO: AUDIO, LG: LG, KIDS: KIDS, renderMe: renderMe, openBook: openBook, openFilm: openFilm };
+})();
+</script>
+</body>
+</html>

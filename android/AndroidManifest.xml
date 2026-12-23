@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="ai.doubao.desk"
+    android:versionCode="48"
+    android:versionName="3.4.1">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30" />
+
+    <!-- 桌面麦克风（小豆语音输入）要录音；WebView 的 webkitSpeechRecognition 也要它 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- 家长中心「今天用了多久」要用；需要家长在系统设置里手动授权一次 -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
+    <!-- targetSdk 30 的包可见性：不写这段，查不到别的桌面 / 已装 App -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="学习桌"
+        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+
+        <!-- 唯一的 HOME：开机直接进这张桌 -->
+        <activity
+            android:name=".DeskActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:clearTaskOnLaunch="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|keyboardHidden|screenSize|keyboard">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 小豆 → 豆包爱学：把问题填进豆包爱学的输入框（豆包爱学没有对外接口，只能走无障碍） -->
+        <service
+            android:name=".DeskA11yService"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/a11y_config" />
+        </service>
+    </application>
+</manifest>
