@@ -3,7 +3,7 @@
 把一台闲置的 Android 学习平板，改造成**只装着豆包的学习机**：
 一个 WebView 壳 + 一张 HTML 桌面，装成系统 HOME 之后开机直接进这张桌，孩子所有的事都在这一页发生。
 
-> 实机：H100MAX（Android 11 / 6 GB / 1200×1920 / **WebView 83**），包名 `ai.doubao.desk`，最终版 `3.4.1 (48)`。
+> 实机：H100MAX（Android 11 / 6 GB / 1200×1920 / **WebView 83**），包名 `ai.doubao.desk`，最终版 `3.4.2 (49)`。
 
 ![学习桌首页](docs/screenshots/desk-home.png)
 
