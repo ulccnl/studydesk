@@ -199,7 +199,30 @@ adb uninstall com.aitutor.hippo && adb install final.apk
 - 效果：登录页/主界面以 1920×1200 全屏横屏显示（`dumpsys window` 里 `Requested w=1920 h=1200`，不再是 SizeCompat 的 630 宽竖条）。
 - 原包留着（`hippo-5.1.2-original.apk`），不想要了随时卸载回装。
 
-## 11. 没做完的
+## 11. 改包之后的两个坑：id 被改名、风控 22
+
+**apktool 重打包会把控件 id 改名** → 无障碍按 id 找控件失灵。
+
+- 原版：输入框 `1p`、填字后发送 `1t`、空输入时右下那个「切键盘/语音」`1v` …（短名）
+- 重签版：输入框 `APKTOOL_RENAMED_0x7f0b047b`；空输入时右下是 `0x7f0b0481`（点它切到文字输入）；
+  敲了字之后**同一个位置按钮 id 变成 `0x7f0b047f`**（发送）。
+- 所以 `DeskA11yService` 里改成**候选 id 表**（`TOGGLE_IDS` / `SEND_IDS`，两套都认），别写死单个 id；
+  输入框本来就有「找任意可编辑控件」兜底，不用 id。
+- 测法：`adb shell uiautomator dump` → 解析 `resource-id` + `bounds`；先点 `0x7f0b0481` 切文字输入 →
+  dump 里出现 `EditText`（记下 id）→ `input text "1+1"` → 再 dump：同位置 ImageView 换了 id（那个就是发送）。
+
+**`errorCode=22 非法应用` 是风控，不是「重签就永久拒」**：
+
+- 现象：`AccountServiceImpl: getMobileCode onError errorCode=22 errorMsg=非法应用`。
+- 关键证据：**原版原签名**装回去之后照样报 22（同一时段）；过了 20–30 分钟再点就能收到验证码 → 登录成功。
+- 操作建议：别连点「获取验证码」；报 22 后等 20–30 分钟再试一次（或换网络）。重签包同样能登进去。
+- 另：`抖音一键登录` 需要装抖音 App（没装 → `OpenSettingsManager` NPE 直接回登录页）。
+
+**系统那个「全屏模式」救不了**：强制横屏时竖屏应用被 SizeCompat 缩成 630px 竖条，系统右下角出
+「点按即可重启此应用并进入全屏模式」小图标 → 点了只是重启，重启后仍 `Requested w=1200 h=1920` 照样窄条。
+所以要么改包，要么忍窄条。
+
+## 12. 没做完的
 
 - **在桌面主页里直接问答（不跳豆包爱学）**：技术可行（WebView 里 fetch 或 JS 桥 `HttpURLConnection` 调 chat completions），
   但需要一把长期可用的模型 API key；免费匿名网关（Kilo / OpenCode Zen）都挂了或需 token。
