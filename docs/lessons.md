@@ -180,6 +180,25 @@ H100MAX 实测 217 → 115 包：厂商学习套件（`com.qi.*` / `com.wyt.*` /
 - `configChanges` 里已有 `orientation|screenSize`，转屏不重建 Activity，`resize` 事件里 `fit()` 重新算缩放就行。
 - 测法：`settings put system accelerometer_rotation 0; settings put system user_rotation 0` 强制竖屏截图，`1` 强制横屏；测完记得把 `accelerometer_rotation` 设回 `1`。
 
+
+### 豆包爱学要横屏：改它 manifest 重签（重活，但可行）
+
+只改一件事：把 34 处 `android:screenOrientation="portrait"` 换成 `"sensor"`（另有 5 处是 `behind`，不动）。
+
+```bash
+apktool d hippo.apk -o dec -f -j 4          # apktool 3.x，没有 --use-aapt2 了
+# 改 dec/AndroidManifest.xml
+apktool b dec -o patched.apk -j 4
+zipalign -f 4 patched.apk aligned.apk
+apksigner sign --ks studydesk.keystore --ks-key-alias desk ... --out final.apk aligned.apk
+adb uninstall com.aitutor.hippo && adb install final.apk
+```
+
+- 解码出来的 `res/layout/` 里有 8 个文件带**空的 xmlns**（`xmlns:fresco=""`），aapt2 会报 `must not undeclare prefix` 并整包失败 → 把这些空 xmlns 属性删掉才能 build。
+- 代价：签名变了 → **必须卸载重装**（登录态、聊天记录、收藏全清，要重新登录）；以后应用商店更新会失败（每次更新都要重 patch）。
+- 效果：登录页/主界面以 1920×1200 全屏横屏显示（`dumpsys window` 里 `Requested w=1920 h=1200`，不再是 SizeCompat 的 630 宽竖条）。
+- 原包留着（`hippo-5.1.2-original.apk`），不想要了随时卸载回装。
+
 ## 11. 没做完的
 
 - **在桌面主页里直接问答（不跳豆包爱学）**：技术可行（WebView 里 fetch 或 JS 桥 `HttpURLConnection` 调 chat completions），
