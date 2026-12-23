@@ -3,7 +3,7 @@
 把一台闲置的 Android 学习平板，改造成**只装着豆包的学习机**：
 一个 WebView 壳 + 一张 HTML 桌面，装成系统 HOME 之后开机直接进这张桌，孩子所有的事都在这一页发生。
 
-> 实机：H100MAX（Android 11 / 6 GB / 1200×1920 / **WebView 83**），包名 `ai.doubao.desk`，最终版 `3.4.2 (49)`。
+> 实机：H100MAX（Android 11 / 6 GB / 1200×1920 / **WebView 83**），包名 `ai.doubao.desk`，最终版 `3.4.3 (50)`。
 
 ![学习桌首页](docs/screenshots/desk-home.png)
 
@@ -93,6 +93,20 @@ adb shell pm grant ai.doubao.desk android.permission.RECORD_AUDIO
 ```
 
 > **覆盖安装 APK 之后**，系统会把已启用的无障碍服务清掉 —— 第 3 步要再跑一次（重启不会掉）。
+
+
+## 安全说明 · 已知边界
+
+这是个给孩子用的本地 kiosk 壳，不是安全产品 —— 下面几条是审查后写明的边界：
+
+- **无 INTERNET 权限**：APK 不申请网络，WebView 只加载 `assets/` 里的页面（`file://android_asset` 与两个虚拟域名 `https://livebook.local` / `https://companion.local`）。
+- **家长 PIN**：`desk/desk.html` 里的 `2468` 是**前端演示值**（可被查看页面源代码的人看到）；`ParentGate.java` 的加盐 SHA-256 + 5 次锁 30 秒是壳里给「安卓系统」等卡用的正式方案。
+- **导出的 Activity 会接受 `page` extra**：只允许 `assets` 根下的 `xxx.html`（正则白名单，拒绝 `../`、绝对路径）；虚拟域名的 `path` 含 `..` 一律 404。
+- **`DeskApi` JS 桥**不做权限校验（页面里能跑 JS 就能调 `openPackage` / `askDoubao` / `checkPin`）—— 所以**只往这个 WebView 里放你信得过的 HTML**。
+- `setAllowUniversalAccessFromFileURLs(true)` 是为内嵌 web 项目开的；如果你要往桌面里嵌不受信的远程页面，务必先把这两个开关关掉。
+- `WebView.setWebContentsDebuggingEnabled(true)` 是留给调试的（`adb forward` + CDP）；**生产构建建议删掉**（不过能连 adb 的人本来就能做任何事）。
+- `android/studydesk.keystore` + `build.sh` 里的口令 `desk1234` 是**示例签名**，正式发布请自签。
+- 无障碍服务 `DeskA11yService` 的 `packageNames` 只看了 `com.aitutor.hippo`，且只在 `pendingQuery` 非空（30 秒内有效）时才动手。
 
 ## 许可
 

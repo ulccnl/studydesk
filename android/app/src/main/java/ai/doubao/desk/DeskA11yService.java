@@ -16,12 +16,14 @@ import android.view.accessibility.AccessibilityNodeInfo;
 public class DeskA11yService extends AccessibilityService {
     private static final String TAG = "DeskA11y";
     public static volatile String pendingQuery = null;
+    public static volatile long pendingAt = 0L;      // 30 秒没送出去就作废（不然哪天猫后来看到输入框会突然被打字）
     private final Handler h = new Handler(Looper.getMainLooper());
     private long lastClick = 0;
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         final String q = pendingQuery;
         if (q == null || q.length() == 0) return;
+        if (System.currentTimeMillis() - pendingAt > 30000L) { pendingQuery = null; return; }
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
         AccessibilityNodeInfo edit = findEditable(root);

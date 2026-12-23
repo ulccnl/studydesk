@@ -116,7 +116,7 @@ public class DeskActivity extends Activity {
         web.addJavascriptInterface(new DeskApi(), "desk");
         setContentView(web);
         String page = getIntent() != null ? getIntent().getStringExtra("page") : null;
-        if (page == null || page.length() == 0) page = "desk.html";
+        if (!isSafePage(page)) page = "desk.html";
         Log.i("Desk", "loading " + page);
         web.loadUrl("file:///android_asset/" + page);
     }
@@ -126,7 +126,7 @@ public class DeskActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         String page = intent != null ? intent.getStringExtra("page") : null;
-        if (page != null && page.length() > 0 && web != null) {
+        if (isSafePage(page) && web != null) {
             Log.i("Desk", "reload " + page);
             web.loadUrl("file:///android_asset/" + page);
         }
@@ -153,6 +153,11 @@ public class DeskActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
+    /** intent 的 page 只能是 assets 根下的一个 .html 文件名：拒绝 ../、绝对路径、query 之类（本 Activity 是 exported 的） */
+    private static boolean isSafePage(String page) {
+        return page != null && page.matches("[A-Za-z0-9_.-]+\\.html");
+    }
+
     /** 虚拟站点：把 assets/<root> 当成本地站点（livebook.local / companion.local），SPA 路由才能 pushState。 */
     private static final Map<String, String> MIME = new HashMap<>();
     static {
@@ -168,6 +173,7 @@ public class DeskActivity extends Activity {
 
     private WebResourceResponse assetResponse(String root, String path) {
         if (path == null || path.length() == 0 || "/".equals(path)) path = "/index.html";
+        if (path.contains("..")) path = "/__denied__.x";   // 不给 ../ 穿越的机会
         if (path.endsWith("/")) path = path + "index.html";
         InputStream in = null;
         boolean htmlFallback = false;
@@ -230,11 +236,6 @@ public class DeskActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setPin(String pin) {
-            gate.set(pin);
-        }
-
-        @JavascriptInterface
         public String usageToday() {
             return usage.todayJson();
         }
@@ -248,6 +249,7 @@ public class DeskActivity extends Activity {
         @JavascriptInterface
         public void askDoubao(String text) {
             DeskA11yService.pendingQuery = text;
+            DeskA11yService.pendingAt = System.currentTimeMillis();
             openDoubao(null);
         }
 
