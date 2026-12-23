@@ -159,7 +159,28 @@ H100MAX 实测 217 → 115 包：厂商学习套件（`com.qi.*` / `com.wyt.*` /
 - **`input text` 不支持中文** → 测中文用 CDP / 无障碍。
 - `adb logcat -d -t 200 | grep Desk` 看壳里打的 log；`adb logcat -c` 在这台机报权限错，别用。
 
-## 10. 没做完的
+
+## 10. 竖屏：给桌子做第二张脸
+
+冲突：**豆包爱学 39 个 Activity 的 manifest 全部写死 `screenOrientation=1`（portrait）**，改不了它；
+而学习桌原来是 `sensorLandscape`。于是从桌面进豆包 → 屏幕翻竖，回桌面 → 翻横，来回折腾。
+
+可用的系统旋钮（`wm help` 里有）：
+- `wm set-fix-to-user-rotation enabled` + `wm set-user-rotation lock 1` → 整机锁横屏。
+  此时竖屏应用会被系统放进 **SizeCompatMode**：竖屏画面缩成 630px 宽的一条竖条居中，两边黑。能用，但憋屈（还弹过一次「点按即可重启此应用并进入全屏模式」的系统提示）。
+- `wm set-user-rotation lock 0`（锁竖屏）→ 我们的 1440×900 桌面被等比缩到 600 宽 → 只有 375 高的一条，不能用。
+
+所以解法是**给桌面加竖屏版式**（`@media (orientation: portrait)`），`screenOrientation` 改 `unspecified` 跟随系统：
+
+- 舞台尺寸：横屏 `1440×900` → 竖屏 `900×1440`；`fit()` 里按 `h > w` 选基准尺寸，`scale = min(w/bw, h/bh)`（600×960 CSS 时正好 0.667，字号观感跟横屏一致）。
+- 重排：`.hero` 改成 `top:100px; bottom:250px; height:auto`（气泡在上、小豆居中在下，`margin-left:-183px` 居中且不碰 JS tick 写的 `transform`）；
+  `.bubble` 去掉朝左的小三角（`display:none`）；`.dock` / `.shelf` 左右收到 30px，`.shelf .item` 隐藏；`.doodle` 隐藏。
+- 页面：`.grid` 7 列 → 4 列（`grid-auto-rows:164px`，占位补到 20 → 4×5）；`.listenwrap` 两列 → 一行；`.pgrid` 与 `.mewrap` 两列 → 单列。
+- 内嵌页：livebook 是响应式的，竖屏 828×1314 下书架/封面正常；「光的另一端」是横屏设计的，竖屏能显示但会挤。
+- `configChanges` 里已有 `orientation|screenSize`，转屏不重建 Activity，`resize` 事件里 `fit()` 重新算缩放就行。
+- 测法：`settings put system accelerometer_rotation 0; settings put system user_rotation 0` 强制竖屏截图，`1` 强制横屏；测完记得把 `accelerometer_rotation` 设回 `1`。
+
+## 11. 没做完的
 
 - **在桌面主页里直接问答（不跳豆包爱学）**：技术可行（WebView 里 fetch 或 JS 桥 `HttpURLConnection` 调 chat completions），
   但需要一把长期可用的模型 API key；免费匿名网关（Kilo / OpenCode Zen）都挂了或需 token。

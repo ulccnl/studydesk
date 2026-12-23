@@ -268,6 +268,30 @@
   .chips2 > *{margin-right:10px;margin-bottom:10px}
   .dots > * + *{margin-left:14px}
 
+
+  /* ---------- 竖屏版式（900×1440）：桌面的第二张脸 ---------- */
+  @media (orientation: portrait){
+    #stage{width:900px;height:1440px}
+    .top{left:36px;right:36px;top:26px}
+    .doodle{display:none}
+    .hero{left:0;right:0;top:100px;bottom:250px;height:auto}
+    .bubble{left:44px;right:44px;width:auto;top:0;min-height:0;padding:32px 38px 30px;border-radius:40px}
+    .bubble::before{display:none}
+    .bubble h1{font-size:42px}
+    .bubble h1.q{font-size:38px}
+    .bubble p.reply{font-size:24px}
+    .mascot{left:50%;margin-left:-183px;bottom:0}
+    .dock{left:30px;right:30px;bottom:126px}
+    .shelf{left:30px;right:30px;bottom:26px}
+    .shelf .item{display:none}
+    .hint{right:30px;bottom:6px}
+    .page{padding:30px 36px 24px}
+    .grid{grid-template-columns:repeat(4,1fr);grid-template-rows:none;grid-auto-rows:164px}
+    .listenwrap{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+    .pgrid{grid-template-columns:1fr}
+    .mewrap{grid-template-columns:1fr;grid-template-rows:280px 1fr}
+  }
+
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -493,7 +517,9 @@
   function fit(){
     var w = document.documentElement.clientWidth || window.innerWidth;
     var h = document.documentElement.clientHeight || window.innerHeight;
-    var s = Math.min(w/1440, h/900);
+    var portrait = h > w;
+    var bw = portrait ? 900 : 1440, bh = portrait ? 1440 : 900;
+    var s = Math.min(w/bw, h/bh);
     stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
   }
   window.addEventListener('resize', fit); fit();
@@ -742,7 +768,7 @@
     g.innerHTML = APPS.map(function(a){
       return '<button class="cell' + (a.on ? '' : ' off') + '" data-app="' + a.n + '"><span class="ci">' + a.i + '</span><span class="cn">' + a.n + '</span></button>';
     }).join('');
-    while (g.children.length < 21) { var d = document.createElement('div'); d.className = 'cell empty'; d.innerHTML = '<span class="ci">·</span><span class="cn">空</span>'; g.appendChild(d); }
+    while (g.children.length < 20) { var d = document.createElement('div'); d.className = 'cell empty'; d.innerHTML = '<span class="ci">·</span><span class="cn">空</span>'; g.appendChild(d); }
   })();
   document.getElementById('btnApps').addEventListener('click', function(){ openPage('pageApps'); });
   document.getElementById('appGrid').addEventListener('click', function(e){
