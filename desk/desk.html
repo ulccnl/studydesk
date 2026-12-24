@@ -363,7 +363,7 @@
     <span class="grow"></span>
     <button class="shelfbtn" id="btnApps">🧩 我的应用</button>
     <button class="shelfbtn listenbtn" id="btnListen">🎧 听一听</button>
-    <button class="shelfbtn lgbtn" id="btnLG"><span>✦ 灵光工坊</span><span class="st" id="lgst">点一下领 30 分钟</span></button>
+    <button class="shelfbtn lgbtn" id="btnLG"><span>✦ 灵光工坊</span><span class="st" id="lgst">点一下领 2 小时</span></button>
   </div>
   <div class="hint">原型 · 豆搭子桌面</div>
 
@@ -850,8 +850,8 @@
   au.addEventListener('ended', function(){ setPlaying(false); });
   document.addEventListener('click', function(e){ if (e.target.closest('[data-pclose]') && !au.paused) { au.pause(); setPlaying(false); } });
 
-  /* ================= 灵光工坊（每天 30 分钟） ================= */
-  var LG = { quotaMin: 30, until: 0, spent: 0, timer: null };
+  /* ================= 灵光工坊（每天 2 小时） ================= */
+  var LG = { quotaMin: 120, until: 0, spent: 0, timer: null };
   var lgst = document.getElementById('lgst');
   function lgKey(){ var d = new Date(); return 'lgq-dazi-' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate(); }
   function lgLoad(){ try { var v = JSON.parse(localStorage.getItem(lgKey()) || '{}'); LG.until = v.until || 0; LG.spent = v.spent || 0; } catch(e){ LG.until = 0; LG.spent = 0; } }
@@ -861,7 +861,7 @@
     var left = lgLeft();
     if (left > 0) lgst.textContent = '剩 ' + mmss(left) + ' · 点开灵光';
     else if (LG.spent >= LG.quotaMin * 60) lgst.textContent = '今天用完啦 · 明天再来';
-    else lgst.textContent = '点一下领 30 分钟';
+    else lgst.textContent = '点一下领 2 小时';
   }
   function lgTick(){ if (LG.until && Date.now() >= LG.until) { LG.spent = LG.quotaMin * 60; LG.until = 0; lgSave(); if (LG.timer) { clearInterval(LG.timer); LG.timer = null; } paintLG(); toast('时间到 · 灵光工坊收起来了'); return; } paintLG(); }
   function openLG(){
@@ -872,7 +872,7 @@
     }
     if (LG.spent >= LG.quotaMin * 60) { toast('今天的探究时间用完啦，明天再来'); return; }
     LG.until = Date.now() + LG.quotaMin * 60000; lgSave(); paintLG();
-    toast('探究时段开始：30 分钟');
+    toast('探究时段开始：2 小时');
     if (!LG.timer) LG.timer = setInterval(lgTick, 1000);
   }
   document.getElementById('btnLG').addEventListener('click', openLG);
@@ -884,7 +884,7 @@
     { icon:'豆', name:'豆包爱学', desc:'唯一常驻学习入口', on:true, locked:true },
     { icon:'🧩', name:'我的应用', desc:'白名单 14 个', on:true },
     { icon:'🎧', name:'听一听', desc:'故事 · 轻音乐 · 每天 15 分钟', on:true },
-    { icon:'✦', name:'灵光工坊', desc:'每天自取 30 分钟', on:true }
+    { icon:'✦', name:'灵光工坊', desc:'每天自取 2 小时', on:true }
   ];
   function renderParent(){
     document.getElementById('modList').innerHTML = MODS.map(function(m, i){
