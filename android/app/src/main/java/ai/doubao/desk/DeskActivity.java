@@ -3,6 +3,7 @@ package ai.doubao.desk;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -37,6 +38,8 @@ public class DeskActivity extends Activity {
     private CardRouter router;
     private ParentGate gate;
     private UsageReport usage;
+    /** 初始家长 PIN（首次启动 / 老版本升级时写进 ParentGate；发布前改成你自己的） */
+    private static final String DEFAULT_PIN = "0000";
     /** <input type=file> 的文件选择回调（WebView 不自己弹选择器，要在 onShowFileChooser 里接） */
     private static final int REQ_FILE_CHOOSER = 1001;
     private ValueCallback<Uri[]> fileCallback;
@@ -45,6 +48,11 @@ public class DeskActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         gate = new ParentGate(this);
+        SharedPreferences pg = getSharedPreferences("parent_gate", MODE_PRIVATE);
+        if (!gate.isSet() || pg.getInt("pin_ver", 0) < 2) {
+            gate.set(DEFAULT_PIN);
+            pg.edit().putInt("pin_ver", 2).apply();
+        }
         usage = new UsageReport(this);
         router = new CardRouter(this);
 

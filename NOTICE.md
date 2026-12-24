@@ -15,4 +15,4 @@
 
 - `android/studydesk.keystore` 是**示例签名**（口令 `desk1234`，写在 `build.sh` 里）。正式发布请替换为你自己的 keystore。
 - 桌面 HTML 里的孩子名字（小宝 / 朵朵 / 小满）与头像是占位示例，不是真实信息。
-- 演示用家长 PIN 为 `2468`，可在 `desk/desk.html` 的 `pin` 变量里改；生产实现可考虑换成 `ParentGate` 的加盐哈希方案。
+- `desk/desk.html` 里的 `pin` 变量只是**浏览器预览的演示值**；真机 PIN 由壳里的 `ParentGate`（加盐 SHA-256）管，初始值在 `DeskActivity` 的 `DEFAULT_PIN` 常量里自改。

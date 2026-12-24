@@ -248,3 +248,45 @@ adb uninstall <pkg> && adb install final.apk
 - **主页语音提问**：这台机器没有 ASR/TTS 引擎。要么塞离线模型（Vosk / sherpa-onnx 中文 ~40–50 MB），要么走云端 ASR API。
 - **完整版 Companion-Space**：是 FastAPI + SQLite 本地服务，塞不进 WebView；只能电脑起服务、平板局域网访问。
 - **灵光**：已装改包横屏版（2.3.0.8000），**还差家长支付宝 / 手机号登录**（首次要过「欢迎使用 灵光」协议）；登录后横屏主界面的实际版式还没验。
+
+## 13. 高拍仪 → 豆包：走「实时通话 + 共享屏幕」（2026-12）
+
+豆包爱学（`com.aitutor.hippo`）的通话只有语音、**没有屏幕共享**；要让纸上的题「给豆包看」，走豆包主 App（`com.larus.nova` 16.3.0）的 `RealtimeCallActivity`：
+
+1. 豆包聊天页右上角 📞（1200×1920 下 x≈1050, y≈95）→ `com.larus.nova/com.larus.voicecall.impl.ui.RealtimeCallActivity`
+2. 底部 4 个圆钮（y≈1674）：麦克风 x=302 · **共享屏幕 x=500** · 摄像头 x=698 · 挂断 x=896
+3. 共享屏幕 → `com.android.systemui/.media.MediaProjectionPermissionActivity` →「立即开始」(≈1043,1091)
+4. `dumpsys media_projection` 出现 `(com.larus.nova, uid=10181): TYPE_SCREEN_CAPTURE` = 在共享
+5. HOME → `am start -n com.czur.czurcam/.MainActivity` → CZUR Cam+ 预览；共享不断
+6. 对着平板说话（本机用 `say -v Tingting`）→ 豆包看着共享画面答（实测读出纸上第一列最上面的「主席」）
+7. 回豆包：**只能用 `monkey -p com.larus.nova -c android.intent.category.LAUNCHER 1`**（= 点桌面「豆包」格子）；`am start -n com.larus.nova/com.larus.home.impl.MainActivity` 会挂断通话、共享变 null
+
+坑：
+
+- **别点错电话**：豆包爱学里的电话进 `com.aitutor.hippo/...call.CallActivity`（口语陪练 / 成语接龙 / 心情树洞 / 夸夸我），不是豆包的通话。认准 `dumpsys activity activities | grep mResumedActivity`。
+- 共享 **~3 分钟会被系统回收**：logcat `VirtualDisplayAdapter: Virtual display device released because media projection stopped`，随后 `RealtimeCallActivity` 消失 → 重来一遍（打电话 → 共享屏幕）即可。
+- 共享断了 `dumpsys media_projection` 变 `null`。
+
+### 13.1 未成年人模式 = 这条路线直接作废（豆包 16.3.0）
+
+- 未成年人模式**开着**时 `RealtimeCallActivity` 只剩 **麦克风 + 挂断(X)**：共享屏幕 / 摄像头 两个钮没了，顶部「选择情景」也没了。
+- 用家长密码退出后 4 个钮 + 「选择情景」都回来 → 16.3.0 里**未成年人模式 与 高拍仪+共享屏幕 互斥**。未成年人模式页只有 3 个开关（回答展示相关视频 / 浏览第三方网页 / AI 创作），没有能放开屏幕共享的项。
+- 开未成年人模式要一次走完：设置 → 未成年人模式 → 总开关 → 勾选同意《未成年人使用须知》→ 输 4 位密码 → 再输一遍确认 → **「添加紧急联系人」姓名+手机号必填** → 确认添加。**中途点 × 会把已设的密码一起作废**（回到未开启）。
+- 状态怎么看：设置列表里那行右侧显示 `已开启＞` 才是开着（关着只有箭头）。
+- 关：点总开关 → 输家长密码 → 一次退出。
+
+### 13.2 拓展坞（USB-C hub）：一条总线只有一个 host
+
+- 坞的上行插 **Mac**：Mac 的 `ioreg -p IOUSB` / `system_profiler SPUSBHostDataType` 里会同时看到 `CZUR Fancy`（0x1e4f:0xf18a）和 `H100MAX` 在同一个 Hub 下 → Mac 是 host，平板 `data_role=device`、`host_connected=false`。高拍仪灯亮也只是被电脑供电 + 枚举，平板看不到它。
+- 坞上行插 **平板**：`data_role=host, current_mode=dfp, power_role=source, host_connected=true` —— 当上 host 了；但 `num_connects=0`、`/sys/bus/usb/devices` 只有 `usb1/usb2`（没有 `1-1`）→ **一个设备也没枚举**。再往坞的 PD 口插充电器 → 口变 `current_mode=none, power_role=no-power, data_role=no-data`（掉线）。
+- **OTG 转接头直插才稳**：`data_role=host` + `num_connects=1` + `host_manager.devices` 出现 `vendor_id=7759, product_id=61834, manufacturer_name=CZUR Fancy`，`/sys/bus/usb/devices` 见 `1-1.3`。
+- 看设备树：`dumpsys usb | sed -n '/host_manager/,/port_manager/p'`；看角色：`dumpsys usb | grep -E 'data_role|host_connected|current_mode'`。
+- 平板当 host 后 USB adb 没了、只剩 Wi-Fi adb；**`adb tcpip 5555` 重启就掉**（`service.adb.tcp.port` 变空）→ 用 USB adb 连上再 `adb tcpip 5555`。
+
+### 13.3 家长 PIN 迁移 + 重装副作用（3.6.1 / 59）
+
+- 原生 PIN 在 `SharedPreferences("parent_gate")`：`salt` + `hash = sha256(salt + ':' + pin)`。**老版本把旧 PIN 写进过 hash** → 只改页面里的 `var pin` 没用（`NATIVE.checkPin()` 走原生）。
+- 迁法：`DeskActivity.onCreate` 用 `pin_ver` 标记一次性 `gate.set(DEFAULT_PIN)`（`pin_ver<2` 才跑）。验收（CDP 求值，`tools/cdp_eval.mjs`）：`desk.pinIsSet()==true`、`desk.checkPin('<新PIN>')==true`、`desk.checkPin('<旧PIN>')==false`。
+- 页面上那行「原型演示密码：…」删掉；`var pin` 演示值别等于真 PIN（模板里用 `0000`）。
+- 覆盖安装（`adb install -r`）之后：① 无障碍服务被系统清掉 → 重跑 README「装到设备上」第 3 步；② 首次拉起 WebView 可能**整屏白** → `am force-stop ai.doubao.desk` 再 `am start -n ai.doubao.desk/.DeskActivity`。
+- 读屏上中文与坐标：这台 Mac 没有 tesseract → 用 macOS 自带 Vision：`tools/ocr.swift`（`swift tools/ocr.swift shot.png`），每行输出 `x0,y0-x1,y1 center=cx,cy | 文字`，中心点直接喂 `input tap`（设备 dpr=2：CSS 坐标 ×2 = 像素）。比问多模态模型准（它会把豆包页面认成微信 / 通义）。

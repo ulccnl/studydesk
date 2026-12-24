@@ -480,7 +480,6 @@
         <button class="act" data-k="c">清空</button><button data-k="0">0</button><button class="act" data-k="b">⌫</button>
       </div>
       <button class="ghost" id="pinCancel">先不进去了</button>
-      <p class="hint2">原型演示密码：2468</p>
     </div>
   </div>
 
@@ -757,11 +756,11 @@
   /* ================= 我的应用 ================= */
   var APPS = [
     {n:'活页课本', i:'📖', on:true}, {n:'光的另一端', i:'💡', on:true}, {n:'聪聪学堂', i:'🎓', on:true},
-    {n:'豆包爱学', i:'豆', on:true}, {n:'听一听', i:'🎧', on:true}, {n:'相机', i:'📷', on:true},
+    {n:'豆包爱学', i:'豆', on:true}, {n:'豆包', i:'🫘', on:true}, {n:'听一听', i:'🎧', on:true}, {n:'相机', i:'📷', on:true},
     {n:'相册', i:'🖼', on:true}, {n:'录音机', i:'🎙', on:true}, {n:'计算器', i:'🧮', on:true},
     {n:'时钟', i:'⏰', on:true}, {n:'画板', i:'🎨', on:true},
     {n:'词典', i:'📖', on:true}, {n:'备忘录', i:'📝', on:false}, {n:'浏览器', i:'🌐', on:false},
-    {n:'设置', i:'⚙️', on:false}, {n:'高拍仪', i:'🖨', on:false}
+    {n:'设置', i:'⚙️', on:false}, {n:'高拍仪', i:'🖨', on:true}
   ];
   (function renderApps(){
     var g = document.getElementById('appGrid');
@@ -780,6 +779,8 @@
     if (n === '光的另一端') { closePages(); openFilm(); return; }
     if (n === '聪聪学堂') { if (NATIVE) { if (!NATIVE.openPackage('com.chinastudyfree.app')) toast('这台机器上还没装聪聪学堂'); } else toast('打开 聪聪学堂'); return; }
     if (n === '豆包爱学') { if (NATIVE) NATIVE.openPackage('com.aitutor.hippo'); else toast('打开 豆包爱学'); return; }
+    if (n === '豆包') { if (NATIVE) { if (!NATIVE.openPackage('com.larus.nova')) toast('这台机器上还没装豆包'); } else toast('打开 豆包'); return; }
+    if (n === '高拍仪') { if (NATIVE) { if (!NATIVE.openPackage('com.czur.czurcam')) toast('这台机器上还没装高拍仪'); } else toast('打开 高拍仪'); return; }
     toast('打开 ' + n + '（示意）');
   });
 
@@ -912,7 +913,7 @@
   });
 
   /* ================= PIN ================= */
-  var pin = '2468', pbuf = '', pcb = null;
+  var pin = '0000', pbuf = '', pcb = null;
   function askPin(why, cb){ pbuf=''; pcb=cb; document.getElementById('pinWhy').textContent = why || '输入 4 位家长密码'; paintDots(); document.getElementById('pinSheet').classList.add('on'); }
   function paintDots(){ Array.prototype.forEach.call(document.querySelectorAll('#dots i'), function(d,i){ d.classList.toggle('f', i < pbuf.length); }); }
   function pinKey(k){

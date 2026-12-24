@@ -18,7 +18,7 @@
 - **光的另一端**：内嵌 Companion-Space 的教学短片页，虚拟域名 `https://companion.local/`，**关页即暂停视频**
 - **听一听**：故事 / 轻音乐，每天 15 分钟额度
 - **灵光工坊**：每天 2 小时的「探究时段」→ 点开灵光（`com.antgroup.leopard.android`，改包横屏版；家长支付宝登录）
-- **家长中心**：右上角一粒小圆点 → PIN（演示 `2468`）→ 用量 / 时间配额 / 白名单开关
+- **家长中心**：右上角一粒小圆点 → 家长 PIN（壳里 `ParentGate`：加盐 SHA-256、错 5 次锁 30 秒）→ 用量 / 时间配额 / 白名单开关
 - **个人中心**：三个孩子档案 / 好奇第 N 天 / 这一周柱状 / 好奇心手账
 
 ## 为什么是这些奇奇怪怪的决定
@@ -33,6 +33,7 @@
 - 无障碍桥为什么点 `1t` 不点 `1v`（1v 是「语音通话」，一点就全屏打电话）
 - 为什么豆包爱学 / 灵光 要自己改包重签（manifest 308 处 `portrait` → `sensor`，见 lessons §10.3）——代价是清登录态、`errorCode=22 非法应用` 只是短时风控（§11.2）
 - 为什么无障碍要认两套 id（改包后 apktool 把 `1p/1t/1v` 改名成 `APKTOOL_RENAMED_0x…`，§11.1）
+- 为什么「高拍仪 → 豆包」要走实时通话 + 共享屏幕、未成年人模式一开这条路就废、拓展坞为什么白搭（§13）
 
 ## 目录
 
@@ -50,6 +51,7 @@ android/                      Android 壳（纯 Java，无 Gradle）
 desk/desk.html                孩子看到的整张桌面（单文件 HTML/CSS/JS）
 build.sh                      手工打包：aapt2 → javac → d8 → zipalign → apksigner
 tools/cdp_eval.mjs            真机 WebView 远程求值（adb forward 9222 后使用）
+tools/ocr.swift               截图取字（macOS Vision，输出像素框+中心点，可喂 adb input tap）
 docs/lessons.md               踩坑与经验（必读）
 docs/screenshots/
 NOTICE.md                     第三方项目与素材的许可说明
@@ -104,7 +106,7 @@ adb shell pm grant ai.doubao.desk android.permission.RECORD_AUDIO
 这是个给孩子用的本地 kiosk 壳，不是安全产品 —— 下面几条是审查后写明的边界：
 
 - **无 INTERNET 权限**：APK 不申请网络，WebView 只加载 `assets/` 里的页面（`file://android_asset` 与两个虚拟域名 `https://livebook.local` / `https://companion.local`）。
-- **家长 PIN**：`desk/desk.html` 里的 `2468` 是**前端演示值**（可被查看页面源代码的人看到）；`ParentGate.java` 的加盐 SHA-256 + 5 次锁 30 秒是壳里给「安卓系统」等卡用的正式方案。
+- **家长 PIN**：真机走 `ParentGate.java`（`SharedPreferences("parent_gate")` 里的 salt + `sha256(salt + ':' + pin)`，错 5 次锁 30 秒）；`desk/desk.html` 里的 `var pin` 只是**浏览器预览的演示值**，别设成真 PIN。首次启动 / 老版本升级由 `DeskActivity` 的 `pin_ver` 标记一次性写入 `DEFAULT_PIN`（模板里是占位 `0000`）。
 - **导出的 Activity 会接受 `page` extra**：只允许 `assets` 根下的 `xxx.html`（正则白名单，拒绝 `../`、绝对路径）；虚拟域名的 `path` 含 `..` 一律 404。
 - **`DeskApi` JS 桥**不做权限校验（页面里能跑 JS 就能调 `openPackage` / `askDoubao` / `checkPin`）—— 所以**只往这个 WebView 里放你信得过的 HTML**。
 - `setAllowUniversalAccessFromFileURLs(true)` 是为内嵌 web 项目开的；如果你要往桌面里嵌不受信的远程页面，务必先把这两个开关关掉。
