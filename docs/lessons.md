@@ -14,7 +14,8 @@
 - 不做 Device Owner（`dpm set-device-owner` 需要恢复出厂：0 账号 0 用户 0 device admin）——这里只要「软 kiosk」：
   自己的程序当 HOME + 全屏 + 吞返回键 + 关锁屏。
 - 「只装豆包」：把厂商学习套件、应用商店、测试包、电话栈全部 `pm uninstall --user 0`，第三方只剩
-  `ai.doubao.desk`（学习桌）、`com.aitutor.hippo`（豆包爱学）、`com.chinastudyfree.app`（聪聪学堂）。
+  `ai.doubao.desk`（学习桌）、`com.aitutor.hippo`（豆包爱学）、`com.chinastudyfree.app`（聪聪学堂）；
+  后来又装了 `com.antgroup.leopard.android`（灵光，改包横屏版，见 §10.3）。
 
 ## 2. 无 Gradle 手工打包
 
@@ -123,6 +124,7 @@ if ("companion.local".equals(host)) return assetResponse("companion", path);
 - `DeskApi.askDoubao(text)` 把文本放进 `static volatile pendingQuery` 并 `startActivity(deeplink)`。
 - `onAccessibilityEvent`：`getRootInActiveWindow()` → 找不到 EditText 就点 `com.aitutor.hippo:id/1v`（底部「按住说话」→ 文字模式切换按钮）→ 出现 `…:id/1p`（EditText）→ `performAction(ACTION_SET_TEXT, bundle)` → 600 ms 后找 **`…:id/1t`**（填了字才出现的发送按钮）点一下 → 清空 `pendingQuery`。
 - **别点 1v**：字填进去之后 1v 会变成「语音通话」按钮 —— 一点就全屏 `…im.business.call.CallActivity`「正在听…」。
+- **改包之后这些 id 会改名**（`1p/1t/1v` → `APKTOOL_RENAMED_0x…`）—— 代码里用候选 id 表，详见 §11.1。
 - Manifest：`<service android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">` + `<meta-data android:name="android.accessibilityservice" android:resource="@xml/a11y_config"/>`（`packageNames=com.aitutor.hippo`，`flagReportViewIds|flagIncludeNotImportantViews`）。
 - 开服务：`settings put secure enabled_accessibility_services ai.doubao.desk/ai.doubao.desk.DeskA11yService` + `accessibility_enabled 1`。
   **覆盖安装 APK 后会被系统清空（要再 put 一次），重启不掉**；`dumpsys accessibility | sed -n '/Bound services/,/Enabled/p'` 看有没有绑上。
@@ -160,71 +162,84 @@ H100MAX 实测 217 → 115 包：厂商学习套件（`com.qi.*` / `com.wyt.*` /
 - `adb logcat -d -t 200 | grep Desk` 看壳里打的 log；`adb logcat -c` 在这台机报权限错，别用。
 
 
-## 10. 竖屏：给桌子做第二张脸
+## 10. 方向：学习桌竖屏 + 豆包爱学 / 灵光 横屏
 
-冲突：**豆包爱学 39 个 Activity 的 manifest 全部写死 `screenOrientation=1`（portrait）**，改不了它；
-而学习桌原来是 `sensorLandscape`。于是从桌面进豆包 → 屏幕翻竖，回桌面 → 翻横，来回折腾。
+「学习桌原来只能横屏、豆包爱学 / 灵光 只能竖屏，屏幕老在翻」。结论：**自己的桌面加竖屏版式；别人的 App 改 manifest 重签。**
 
-可用的系统旋钮（`wm help` 里有）：
+### 10.1 先试系统旋钮（最后证明是死路，但要知道）
+
+`wm help` 里有的旋钮：
+
 - `wm set-fix-to-user-rotation enabled` + `wm set-user-rotation lock 1` → 整机锁横屏。
-  此时竖屏应用会被系统放进 **SizeCompatMode**：竖屏画面缩成 630px 宽的一条竖条居中，两边黑。能用，但憋屈（还弹过一次「点按即可重启此应用并进入全屏模式」的系统提示）。
-- `wm set-user-rotation lock 0`（锁竖屏）→ 我们的 1440×900 桌面被等比缩到 600 宽 → 只有 375 高的一条，不能用。
+  竖屏应用会被系统放进 **SizeCompatMode**：画面缩成 ~630px 宽的一条竖条居中、两侧黑。
+  - 系统右下角会出 96×96 的 `SizeCompatModeActivityController` 圆图标，弹「点按即可重启此应用并进入全屏模式」。
+    **点了只是重启 Activity**（window id 变了），重启后 `dumpsys window` 里 `Requested w=1200 h=1920` 照旧、仍是窄条；点弹窗文字也不动作 → 别在这上面耗。
+  - 看这类系统浮窗：`uiautomator dump` 看不到 → `dumpsys window windows | grep -A15 'PopupWindow\|SizeCompat' | grep -E 'mFrame=|Requested'` 拿 `mFrame=[x0,y0][x1,y1]` 再 `input tap`。
+- `wm set-user-rotation lock 0` → 1440×900 的桌面被等比缩到 600 宽、只有 375 高的一条 → 不能用。
+- ⚠️ 试完**务必复原**：`wm set-fix-to-user-rotation disabled; wm set-user-rotation free; settings put system accelerometer_rotation 1`。
+  留着等于**整机方向锁死、转平板屏幕不转** —— 用户会报「不能转」，先查这三项再说别的。
 
-所以解法是**给桌面加竖屏版式**（`@media (orientation: portrait)`），`screenOrientation` 改 `unspecified` 跟随系统：
+### 10.2 学习桌：加一套竖屏版式
 
-- 舞台尺寸：横屏 `1440×900` → 竖屏 `900×1440`；`fit()` 里按 `h > w` 选基准尺寸，`scale = min(w/bw, h/bh)`（600×960 CSS 时正好 0.667，字号观感跟横屏一致）。
-- 重排：`.hero` 改成 `top:100px; bottom:250px; height:auto`（气泡在上、小豆居中在下，`margin-left:-183px` 居中且不碰 JS tick 写的 `transform`）；
-  `.bubble` 去掉朝左的小三角（`display:none`）；`.dock` / `.shelf` 左右收到 30px，`.shelf .item` 隐藏；`.doodle` 隐藏。
-- 页面：`.grid` 7 列 → 4 列（`grid-auto-rows:164px`，占位补到 20 → 4×5）；`.listenwrap` 两列 → 一行；`.pgrid` 与 `.mewrap` 两列 → 单列。
-- 内嵌页：livebook 是响应式的，竖屏 828×1314 下书架/封面正常；「光的另一端」是横屏设计的，竖屏能显示但会挤。
-- `configChanges` 里已有 `orientation|screenSize`，转屏不重建 Activity，`resize` 事件里 `fit()` 重新算缩放就行。
-- 测法：`settings put system accelerometer_rotation 0; settings put system user_rotation 0` 强制竖屏截图，`1` 强制横屏；测完记得把 `accelerometer_rotation` 设回 `1`。
+`@media (orientation: portrait)`：
 
+- `#stage{width:900px;height:1440px}`；`fit()` 按 `h > w` 选基准尺寸（横 1440×900 / 竖 900×1440），`scale = min(w/bw, h/bh)`（600×960 CSS 时正好 0.667，字号观感一致）。尺寸读 `document.documentElement.clientWidth/clientHeight`。
+- 重排：`.hero{left:0;right:0;top:100px;bottom:250px;height:auto}`、`.mascot{left:50%;margin-left:-183px;bottom:0}`（**别用 transform 居中**，JS tick 每帧写 `style.transform` 会覆盖）、`.bubble{left:44px;right:44px;width:auto;min-height:0}` + `.bubble::before{display:none}`、`.dock`/`.shelf` 的 left/right 收到 30px、`.shelf .item{display:none}`、`.doodle{display:none}`。
+- 各页：`.grid` 7 列→4 列（`grid-auto-rows:164px`，占位补到 20 → 4×5）；`.listenwrap` 两列→一行；`.pgrid`、`.mewrap` 两列→单列。
+- Manifest：`DeskActivity` 用 `screenOrientation="unspecified"`（跟随系统旋转锁；**别用 `sensor`**，它无视用户旋转锁、也没法用 setting 测）；`configChanges` 已有 `orientation|screenSize` → 转屏不重建 Activity，`resize` 里 `fit()` 重算就行。
+- 内嵌 iframe 也过一遍：livebook 响应式（竖屏 828×1314 正常）；「光的另一端」按横屏设计，竖屏会挤。
+- 测法：`settings put system accelerometer_rotation 0; settings put system user_rotation 0|1` 强制竖/横屏截图；**测完把 accelerometer_rotation 设回 1**。
 
-### 豆包爱学要横屏：改它 manifest 重签（重活，但可行）
+### 10.3 让别人的 App 横屏：改 manifest 重签
 
-只改一件事：把 34 处 `android:screenOrientation="portrait"` 换成 `"sensor"`（另有 5 处是 `behind`，不动）。
+豆包爱学 39 个 Activity 写死 portrait（34 处 `portrait` + 5 处 `behind`）；灵光 324 个 screenOrientation 里 **308 处 `portrait`**。
+运行时改不了 → **apktool 解包 → `portrait` 改 `sensor` → 重建 → zipalign → 自己签名 → 卸载重装**。
 
 ```bash
-apktool d hippo.apk -o dec -f -j 4          # apktool 3.x，没有 --use-aapt2 了
-# 改 dec/AndroidManifest.xml
+apktool d app.apk -o dec -f -j 4        # apktool 3.x（没有 --use-aapt2）
+# 改 dec/AndroidManifest.xml：portrait → sensor
 apktool b dec -o patched.apk -j 4
 zipalign -f 4 patched.apk aligned.apk
-apksigner sign --ks studydesk.keystore --ks-key-alias desk ... --out final.apk aligned.apk
-adb uninstall com.aitutor.hippo && adb install final.apk
+apksigner sign --ks studydesk.keystore --ks-key-alias desk --out final.apk aligned.apk
+adb uninstall <pkg> && adb install final.apk
 ```
 
-- 解码出来的 `res/layout/` 里有 8 个文件带**空的 xmlns**（`xmlns:fresco=""`），aapt2 会报 `must not undeclare prefix` 并整包失败 → 把这些空 xmlns 属性删掉才能 build。
-- 代价：签名变了 → **必须卸载重装**（登录态、聊天记录、收藏全清，要重新登录）；以后应用商店更新会失败（每次更新都要重 patch）。
-- 效果：登录页/主界面以 1920×1200 全屏横屏显示（`dumpsys window` 里 `Requested w=1920 h=1200`，不再是 SizeCompat 的 630 宽竖条）。
-- 原包留着（`hippo-5.1.2-original.apk`），不想要了随时卸载回装。
+| App | 版本 | 改动 | 备注 |
+|---|---|---|---|
+| 豆包爱学 `com.aitutor.hippo` | 5.1.2 | 34 处 portrait → sensor | 要先删 8 个 layout 里空的 `xmlns:fresco=""`，否则 aapt2 报 `must not undeclare prefix` 整包失败 |
+| 灵光 `com.antgroup.leopard.android` | 2.3.0.8000（267 MB） | 308 处 portrait → sensor（4 behind / 6 landscape / 4 sensorLandscape / 2 unspecified 不动） | `apktool b` 直接过；装后即 1920×1200 |
 
-## 11. 改包之后的两个坑：id 被改名、风控 22
+- 效果：登录页/首页全屏 1920×1200（`dumpsys window` 里 `Requested w=1920 h=1200`，不是 SizeCompat 的 630 窄条）。
+- 代价：**签名变了 → 必须卸载重装**：登录态、聊天记录、收藏全清。以后应用商店的更新会失败（一更新就回原厂签名 → 横屏丢失，得重 patch）。
+- **原包留着**（`hippo-5.1.2-original.apk` / `lingguang.apk`）：不满意随时卸载回装（回装 = 竖屏）。
+- `sensor` 的副作用：**显示方向跟物理传感器**，系统旋转锁 / `wm set-user-rotation` 对它无效 → 想验只能真转平板本身。
+- 「是不是最新版」：`aapt2 dump badging app.apk | head -3` 拿 versionName，对照小米应用商店页 `app.xiaomi.com/details?id=<pkg>` 的「版本号 / 更新时间」（灵光页：2.3.0.8000，2026-12-21，267.10M）。
 
-**apktool 重打包会把控件 id 改名** → 无障碍按 id 找控件失灵。
+## 11. 改包之后的三个坑
 
-- 原版：输入框 `1p`、填字后发送 `1t`、空输入时右下那个「切键盘/语音」`1v` …（短名）
-- 重签版：输入框 `APKTOOL_RENAMED_0x7f0b047b`；空输入时右下是 `0x7f0b0481`（点它切到文字输入）；
-  敲了字之后**同一个位置按钮 id 变成 `0x7f0b047f`**（发送）。
-- 所以 `DeskA11yService` 里改成**候选 id 表**（`TOGGLE_IDS` / `SEND_IDS`，两套都认），别写死单个 id；
-  输入框本来就有「找任意可编辑控件」兜底，不用 id。
-- 测法：`adb shell uiautomator dump` → 解析 `resource-id` + `bounds`；先点 `0x7f0b0481` 切文字输入 →
-  dump 里出现 `EditText`（记下 id）→ `input text "1+1"` → 再 dump：同位置 ImageView 换了 id（那个就是发送）。
+### 11.1 apktool 重建把控件 id 改了名 → 无障碍按 id 找控件失灵
 
-**`errorCode=22 非法应用` 是风控，不是「重签就永久拒」**：
+- 原版（豆包爱学 5.1.2）：输入框 `1p`、填字后 `1t`（发送）、空输入时右下 `1v`（切键盘 / 语音通话）。
+- 重签版：输入框 `APKTOOL_RENAMED_0x7f0b047b`；空输入时右下 `0x7f0b0481`（点它切文字输入）；
+  敲了字之后**同一个位置按钮的 id 变成 `0x7f0b047f`**（发送）。
+- 修法：`DeskA11yService` 改为**候选 id 表**（`TOGGLE_IDS` / `SEND_IDS` + `findAnyById()`，原版 / 重签版两套都认）；输入框本来有「找任意可编辑控件」（`findEditableRec`）兜底，不靠 id。
+- 测法：`uiautomator dump` → 解析 `resource-id` + `bounds` → 点 `0x7f0b0481` 切文字 → dump 里出现 `EditText`（记 id）→ `input text "1+1"` → 再 dump：同位置 ImageView 换了 id（那个就是发送）。
+- 复验全链路：CDP `window.desk.askDoubao('7+8等于几')` → `logcat -s DeskA11y` 见 `setText ok=true` / `clicked send` → 豆包答「7+8=15」。
 
-- 现象：`AccountServiceImpl: getMobileCode onError errorCode=22 errorMsg=非法应用`。
-- 关键证据：**原版原签名**装回去之后照样报 22（同一时段）；过了 20–30 分钟再点就能收到验证码 → 登录成功。
-- 操作建议：别连点「获取验证码」；报 22 后等 20–30 分钟再试一次（或换网络）。重签包同样能登进去。
-- 另：`抖音一键登录` 需要装抖音 App（没装 → `OpenSettingsManager` NPE 直接回登录页）。
+### 11.2 errorCode=22 非法应用 —— 是短时风控，不是「重签就永久拒」
 
-**灵光（com.antgroup.leopard.android，蚂蚁 2.3.0.8000）同一套改法**：308 处 `portrait` → `sensor`，
-`apktool b` 直接过（无 xmlns 坑），zipalign + apksigner → 卸载 → 安装 → 启动即 1920×1200 横屏。
-注意 `sensor` 方向跟物理传感器：系统旋转锁 / `wm set-user-rotation` 对它无效，要验只能转动平板本身。
+- 现象：点「获取验证码」→ `AccountServiceImpl: getMobileCode onError errorCode=22 errorMsg=非法应用`。
+- 关键对照：**原厂签名的原包装回去、同一时段照样 22** → 与签名无关；**过 20–30 分钟再点就收到码、登录成功**（重签包同样登进去了）。
+- 建议：报 22 别连点，等 20–30 分钟（或换网络）再试一次。
+- `抖音一键登录` 要有抖音 App：没装 → `OpenSettingsManager` 空指针，直接弹回登录页 → 只能手机号登录。
 
-**系统那个「全屏模式」救不了**：强制横屏时竖屏应用被 SizeCompat 缩成 630px 竖条，系统右下角出
-「点按即可重启此应用并进入全屏模式」小图标 → 点了只是重启，重启后仍 `Requested w=1200 h=1920` 照样窄条。
-所以要么改包，要么忍窄条。
+### 11.3 改完要过的验收（改包 / 学习桌共用）
+
+1. `dumpsys window | grep mCurrentFocus` —— 在哪个 Activity；
+2. `dumpsys window windows | grep -A14 'Activity' | grep Requested` —— 是 `w=1920 h=1200` 而不是 `1200×1920`；
+3. `uiautomator dump` —— 控件 id 有没有被改名（a11y 用）；
+4. 全链路：桌面提问 → 豆包爱学答出来（§11.1 的 CDP 验法）；
+5. 覆盖安装 / 改包重装后重设无障碍：`settings put secure enabled_accessibility_services ai.doubao.desk/ai.doubao.desk.DeskA11yService`（覆盖安装会被清掉，重启不掉）。
 
 ## 12. 没做完的
 
@@ -232,4 +247,4 @@ adb uninstall com.aitutor.hippo && adb install final.apk
   但需要一把长期可用的模型 API key；免费匿名网关（Kilo / OpenCode Zen）都挂了或需 token。
 - **主页语音提问**：这台机器没有 ASR/TTS 引擎。要么塞离线模型（Vosk / sherpa-onnx 中文 ~40–50 MB），要么走云端 ASR API。
 - **完整版 Companion-Space**：是 FastAPI + SQLite 本地服务，塞不进 WebView；只能电脑起服务、平板局域网访问。
-- **灵光工坊**：APK 需要真人手机号/支付宝登录，没装。
+- **灵光**：已装改包横屏版（2.3.0.8000），**还差家长支付宝 / 手机号登录**（首次要过「欢迎使用 灵光」协议）；登录后横屏主界面的实际版式还没验。

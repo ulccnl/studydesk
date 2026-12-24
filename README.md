@@ -3,7 +3,7 @@
 把一台闲置的 Android 学习平板，改造成**只装着豆包的学习机**：
 一个 WebView 壳 + 一张 HTML 桌面，装成系统 HOME 之后开机直接进这张桌，孩子所有的事都在这一页发生。
 
-> 实机：H100MAX（Android 11 / 6 GB / 1200×1920 / **WebView 83**），包名 `ai.doubao.desk`，最终版 `3.4.5 (52)`。
+> 实机：H100MAX（Android 11 / 6 GB / 1200×1920 / **WebView 83**），包名 `ai.doubao.desk`，最终版 `3.4.7 (54)`。
 
 ![学习桌首页](docs/screenshots/desk-home.png)
 
@@ -17,6 +17,7 @@
 - **活页课本**：内嵌 [livebook](https://github.com/derekfuture/livebook)（3D 活页 + 长卷），虚拟域名 `https://livebook.local/`，**关页即暂停渲染**
 - **光的另一端**：内嵌 Companion-Space 的教学短片页，虚拟域名 `https://companion.local/`，**关页即暂停视频**
 - **听一听**：故事 / 轻音乐，每天 15 分钟额度
+- **灵光工坊**：每天 2 小时的「探究时段」→ 点开灵光（`com.antgroup.leopard.android`，改包横屏版；家长支付宝登录）
 - **家长中心**：右上角一粒小圆点 → PIN（演示 `2468`）→ 用量 / 时间配额 / 白名单开关
 - **个人中心**：三个孩子档案 / 好奇第 N 天 / 这一周柱状 / 好奇心手账
 
@@ -30,6 +31,8 @@
 - 为什么 `pdfjs-dist` 钉在 `4.10.38`（6.5 在 Chrome 83 上遇到带字体的 PDF 会卡死）
 - 为什么麦克风按钮是「跳去豆包爱学按住说话」而不是 Web Speech API（它会把这台机器的 WebView 卡成白屏）
 - 无障碍桥为什么点 `1t` 不点 `1v`（1v 是「语音通话」，一点就全屏打电话）
+- 为什么豆包爱学 / 灵光 要自己改包重签（manifest 308 处 `portrait` → `sensor`，见 lessons §10.3）——代价是清登录态、`errorCode=22 非法应用` 只是短时风控（§11.2）
+- 为什么无障碍要认两套 id（改包后 apktool 把 `1p/1t/1v` 改名成 `APKTOOL_RENAMED_0x…`，§11.1）
 
 ## 目录
 
