@@ -218,6 +218,10 @@ adb uninstall com.aitutor.hippo && adb install final.apk
 - 操作建议：别连点「获取验证码」；报 22 后等 20–30 分钟再试一次（或换网络）。重签包同样能登进去。
 - 另：`抖音一键登录` 需要装抖音 App（没装 → `OpenSettingsManager` NPE 直接回登录页）。
 
+**灵光（com.antgroup.leopard.android，蚂蚁 2.3.0.8000）同一套改法**：308 处 `portrait` → `sensor`，
+`apktool b` 直接过（无 xmlns 坑），zipalign + apksigner → 卸载 → 安装 → 启动即 1920×1200 横屏。
+注意 `sensor` 方向跟物理传感器：系统旋转锁 / `wm set-user-rotation` 对它无效，要验只能转动平板本身。
+
 **系统那个「全屏模式」救不了**：强制横屏时竖屏应用被 SizeCompat 缩成 630px 竖条，系统右下角出
 「点按即可重启此应用并进入全屏模式」小图标 → 点了只是重启，重启后仍 `Requested w=1200 h=1920` 照样窄条。
 所以要么改包，要么忍窄条。
