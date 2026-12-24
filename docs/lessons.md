@@ -288,5 +288,34 @@ adb uninstall <pkg> && adb install final.apk
 - 原生 PIN 在 `SharedPreferences("parent_gate")`：`salt` + `hash = sha256(salt + ':' + pin)`。**老版本把旧 PIN 写进过 hash** → 只改页面里的 `var pin` 没用（`NATIVE.checkPin()` 走原生）。
 - 迁法：`DeskActivity.onCreate` 用 `pin_ver` 标记一次性 `gate.set(DEFAULT_PIN)`（`pin_ver<2` 才跑）。验收（CDP 求值，`tools/cdp_eval.mjs`）：`desk.pinIsSet()==true`、`desk.checkPin('<新PIN>')==true`、`desk.checkPin('<旧PIN>')==false`。
 - 页面上那行「原型演示密码：…」删掉；`var pin` 演示值别等于真 PIN（模板里用 `0000`）。
-- 覆盖安装（`adb install -r`）之后：① 无障碍服务被系统清掉 → 重跑 README「装到设备上」第 3 步；② 首次拉起 WebView 可能**整屏白** → `am force-stop ai.doubao.desk` 再 `am start -n ai.doubao.desk/.DeskActivity`。
+- 覆盖安装（`adb install -r`）之后：① 无障碍服务被系统清掉 → 重跑 README「装到设备上」第 3 步；② 首次拉起 WebView 可能**整屏白** → `am force-stop ai.doubao.desk` 再 `am start -n ai.doubao.desk/.DeskActivity`；还是白屏就别再反复 force-stop，直接 `adb reboot`（重启后一次就好）。
+
+## 14. 豆包 16.3.0 横屏适配 + 学习桌「旋转后变 2 倍大」（2026-12）
+
+### 14.1 豆包为什么不能跟随屏幕旋转
+
+- 豆包 16.3.0（`com.larus.nova`，16030040）的 manifest：**581 处 `screenOrientation="behind"` + 116 处 `portrait`**（另有 locked 56 / landscape 12 / reverseLandscape 5 等）。
+- 它还带一套「Pad 识别」：`hv8.d.a()` = `enablePadAdapter`（服务端 PadConfig）&& 非插件 && `hv8.l.a()`（`isPadDevice` 服务端值，或 `Build.MODEL` 在 `hv8.k` 的白名单里）。**本机 H100MAX 不在白名单 → isPad=false** → 在 76 个 Activity 的 `onConfigurationChanged` 里走「手机重置页面」分支：`setRequestedOrientation(1)` **强制锁回竖屏**。横屏时系统只能把它 letterbox 成 375dp 宽的竖条（`CurrentConfiguration w375dp h528dp port`，bounds `585–1335`）。
+- 用 `cmd window set-fix-to-user-rotation enabled` + `user_rotation 1` 能转屏，但豆包仍是居中的竖条 card（因为 app 侧还在请求 portrait）。
+
+**改包（apktool，同 豆包爱学/灵光 的路子）**：
+
+1. `apktool d doubao.apk -o dec -f -j 4`（422 MB 包，解码 ~1 分钟）
+2. `AndroidManifest.xml` 里把 `android:screenOrientation="behind"`、`="portrait"` 全换成 `"sensor"`（697 处）
+3. `smali_classes24/hv8/d.smali` 的 `a()Z`（`.prologue` 之后）插 `const/4 v0, 0x1` + `return v0` → 恒 true，跳过所有「锁竖屏」分支
+4. `apktool b dec -o out.apk -j 4`（~4 分钟）→ `zipalign -f 4` → `apksigner sign --ks studydesk.keystore …`
+5. **卸载原版 → 装改版**（签名变，登录态/数据清空，要真人重新登录）。版本号仍是 16.3.0 / 16030040。
+6. 验：横屏 `CurrentConfiguration` 变 `w960dp h528dp lrg land`、bounds `(0,0)-(1920,1200)`（不再 letterbox）；`settings put system user_rotation 0/1` 来回切截图 1200×1920 ↔ 1920×1200。收尾 `settings put system accelerometer_rotation 1`、`cmd window set-fix-to-user-rotation disabled`。
+7. 副作用：应用商店一更新就回原厂 → 横屏又没，要重打。
+
+### 14.2 学习桌「主页不对称」= WebView 旋转后 2× zoom（不是布局坏了）
+
+- 现象：横竖切换后主页只见左上 1/4、右边大片空白。**先量 `visualViewport.scale`**：`vvScale=2, vvw=480`（屏 960 css），而 `#stage`/`.bubble` 的 `getBoundingClientRect` 都是满屏、`transform` 也对 → CSS 无罪。
+- 来源：WebView 83 旋转（或 `location.reload()`）之后页面缩放停在 2×；`window.innerWidth` 还会从 960 跳到 1920（Chrome 61+ 里 innerWidth 不随 zoom 变，要看 `visualViewport`）。壳的 `setSupportZoom` 默认 true → 双击/双指也能放大。
+- **修法（真机验过）**：
+  1. viewport meta 加 `maximum-scale=1,minimum-scale=1,user-scalable=no` —— 关键，直接把旋转后的 2× zoom 夹掉；
+  2. 壳里 `s.setSupportZoom(false); s.setBuiltInZoomControls(false); s.setDisplayZoomControls(false)`；
+  3. `fit()` 兜底：`if (vv.scale≠1) { w=vv.width; h=vv.height; }`，并监听 `visualViewport.resize`。
+- 验：`user_rotation` 来回切 → `vvScale` 恒 1、`vvwidth==innerWidth==clientWidth`（600 竖 / 960 横），横竖截图都满屏；双击（连点两次同点）后 `vvScale` 仍 1。
+- 覆盖安装后 WebView 的 `sandboxed_process0` 可能起不来 → 白屏、CDP 超时 → `adb reboot` 恢复；`adb reboot` 会清 `service.adb.tcp.port`（Wi-Fi adb 掉）→ 平板要插 USB 一次再 `adb tcpip 5555`。
 - 读屏上中文与坐标：这台 Mac 没有 tesseract → 用 macOS 自带 Vision：`tools/ocr.swift`（`swift tools/ocr.swift shot.png`），每行输出 `x0,y0-x1,y1 center=cx,cy | 文字`，中心点直接喂 `input tap`（设备 dpr=2：CSS 坐标 ×2 = 像素）。比问多模态模型准（它会把豆包页面认成微信 / 通义）。

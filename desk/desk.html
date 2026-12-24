@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
 <title>学习桌 · 豆搭子（原型）</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -516,12 +516,18 @@
   function fit(){
     var w = document.documentElement.clientWidth || window.innerWidth;
     var h = document.documentElement.clientHeight || window.innerHeight;
+    // 兜底：WebView 万一被缩放（visualViewport.scale≠1），innerWidth 会变成 2 倍，
+    // 这时按"屏幕上真看见的那块"来算，至少整版还在画面里。
+    var vv = window.visualViewport;
+    if (vv && vv.scale && Math.abs(vv.scale - 1) > 0.01) { w = vv.width; h = vv.height; }
     var portrait = h > w;
     var bw = portrait ? 900 : 1440, bh = portrait ? 1440 : 900;
     var s = Math.min(w/bw, h/bh);
     stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
   }
-  window.addEventListener('resize', fit); fit();
+  window.addEventListener('resize', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+  fit();
 
   var NATIVE = (typeof window.desk !== 'undefined' && window.desk) ? window.desk : null;
   var speech = document.getElementById('speech');
